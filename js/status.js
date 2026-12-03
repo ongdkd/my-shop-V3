@@ -103,6 +103,17 @@
   function restOf(o) {
     return o.payType === 'Deposit' && Number(o.totalFull) > Number(o.total) ? Number(o.totalFull) - Number(o.total) : 0;
   }
+  // One line per product: the same item ordered on two bills (or a gift earned on each)
+  // shows once with the quantities added up, as long as it's at the same step and parcel
+  function sameTogether(items) {
+    var out = [], at = {};
+    items.forEach(function (o) {
+      var k = [o.product, o.payType, o.status || '', o.shippedAt ? 's' : '', o.tracking || '', o.deliveryId || '', o.courier || ''].join('|');
+      if (at[k] === undefined) { at[k] = out.length; out.push(Object.assign({}, o)); }
+      else out[at[k]].qty = (Number(out[at[k]].qty) || 0) + (Number(o.qty) || 0);
+    });
+    return out;
+  }
   function itemName(o) {
     return o.product + (o.payType === 'Deposit' ? ' (มัดจำ)' : o.payType === 'Gift' ? ' (ของแถม)' : '');
   }
@@ -260,7 +271,7 @@
       var parcels = {};
       l.items.forEach(function (o) { parcels[o.shippedAt ? o.tracking || '-' : ''] = true; });
       var keys = Object.keys(parcels), oneParcel = keys.length === 1 && keys[0] !== '' && keys[0] !== '-';
-      l.items.forEach(function (o) {
+      sameTogether(l.items).forEach(function (o) {
         var st = oneParcel ? null : webStatus(o);
         if (tab.id === 'arrive' && ARRIVED.test(o.status)) st = { text: 'ถึงไทยแล้ว · รอร้านสรุปค่าส่ง', cls: 'custom' };
         card.appendChild(itemRow(itemName(o), o.qty, st, o.shippedAt && !oneParcel ? o.tracking : '', '', o.courier, ctx.trackStatus[o.tracking]));

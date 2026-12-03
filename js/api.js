@@ -105,6 +105,29 @@
     return s + '00';
   }
 
+  // option_details (name, code, image, stock per option) renamed to follow the
+  // "Name:code,…" options string: matched by code, or by position when an
+  // option has no code and the count is unchanged. Returns null if nothing changed.
+  function syncOptionNames(details, options) {
+    if (!Array.isArray(details) || !details.length) return null;
+    var opts = String(options || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) {
+      var i = s.indexOf(':');
+      return { name: i === -1 ? s : s.slice(0, i).trim(), code: i === -1 ? '' : s.slice(i + 1).trim() };
+    });
+    var changed = false;
+    var out = details.map(function (d, i) {
+      var code = String(d && d.code || '').trim(), hit = null;
+      if (code) hit = opts.find(function (o) { return o.code === code; });
+      else if (opts.length === details.length && !opts[i].code) hit = opts[i];
+      if (!hit || !hit.name || hit.name === d.name) return d;
+      changed = true;
+      var c = {}; Object.keys(d).forEach(function (k) { c[k] = d[k]; });
+      c.name = hit.name;
+      return c;
+    });
+    return changed ? out : null;
+  }
+
   function normalizeBarcode(value) {
     return String(value || '').trim().toLowerCase();
   }
@@ -1928,7 +1951,7 @@
         if (!id) return err('กรุณากรอกรหัสสินค้า');
         var pid = (_prodRowMap[sheetId] || {})[rowIndex];
         if (!pid) return err('ไม่พบสินค้า (กรุณารีเฟรชหน้า)');
-        var r = await sb.from('products').update({
+        var patch = {
           code: id,
           name: String(name || ''),
           image: String(image || ''),
@@ -1937,7 +1960,14 @@
           remaining: numOrNull(remaining),
           yuan: num(yuan),
           options: String(options || '')
-        }).eq('id', pid);
+        };
+        // The order check reads option names from option_details, so a renamed
+        // option must be renamed there too (matched by its barcode, keeping stock)
+        var cur = await sb.from('products').select('option_details').eq('id', pid).maybeSingle();
+        if (cur.error) return err(cur.error.message);
+        var synced = syncOptionNames(cur.data && cur.data.option_details, patch.options);
+        if (synced) patch.option_details = synced;
+        var r = await sb.from('products').update(patch).eq('id', pid);
         if (r.error) return err(r.error.message);
         return ok({});
       } catch (e) { return e.__json || err(e.message || e); }

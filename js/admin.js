@@ -2720,8 +2720,45 @@ function renderOrdersTable(orders, holder, isAllView) {
 
   var list = div('olist'); list.id = 'ordersDataTable';
   masonry(list);
+  // Which order this card is for its customer in that round: first, or added later (2nd, 3rd …),
+  // and which bill (gift count) it's on when they have more than one
+  var seqOf = null;
+  function orderSeq(o0) {
+    if (!seqOf) {
+      seqOf = {};
+      var by = {};
+      ((_ordLast && _ordLast.orders) || []).forEach(function(o) {
+        if (o.remark === 'POS') return;
+        var k = o.listId + '|' + normCust(o.customer), ck = o.checkoutId || ('t:' + String(o.timestamp || '').slice(0, 16));
+        var c = (by[k] = by[k] || {})[ck];
+        if (!c) c = by[k][ck] = { ck: ck, at: String(o.timestamp || ''), bill: o.billNo || 1 };
+        if (String(o.timestamp || '') < c.at) c.at = String(o.timestamp || '');
+      });
+      Object.keys(by).forEach(function(k) {
+        var list = Object.keys(by[k]).map(function(c) { return by[k][c]; }).sort(function(a, b) { return a.at.localeCompare(b.at); });
+        var bills = {}; list.forEach(function(c) { bills[c.bill] = true; });
+        list.forEach(function(c, i) { seqOf[k + '|' + c.ck] = { n: i + 1, of: list.length, first: list[0].at, bill: c.bill, bills: Object.keys(bills).length }; });
+      });
+    }
+    return seqOf[o0.listId + '|' + normCust(o0.customer) + '|' + (o0.checkoutId || ('t:' + String(o0.timestamp || '').slice(0, 16)))];
+  }
+  // Paid or not, per order: slips pay oldest first (js/paid.js); marked paid / arrived /
+  // billed / shipped counts too. POS sales are paid at the till.
+  var paidSet = null;
+  function orderPaid(o) {
+    if (!paidSet) paidSet = window.Paid ? Paid.paidOrders((_ordLast && _ordLast.orders) || [], _ordPayments) : {};
+    return !!(paidSet[o.id] || PAID_RE.test(o.status || '') || o.shippedAt || o.deliveryId);
+  }
+  // In one round the round's name in front of every product says nothing: "… - สุ่มโปสการ์ด Box" → "สุ่มโปสการ์ด Box"
+  function shortProduct(o) {
+    var n = String(o.product || '');
+    if (o.payType === 'Gift') return n.replace(/^ของแถม\s*:\s*/, '');
+    var r = isAllView ? '' : String(o.shopName || selectedSheetName || '').trim();
+    if (r && n.toLowerCase().indexOf(r.toLowerCase()) === 0) n = n.slice(r.length).replace(/^[\s\-–:]+/, '') || n;
+    return n;
+  }
   function drawCard(g) {
-    var o0 = g.first, sum = 0, pcs = 0, owed = 0;
+    var o0 = g.first, sum = 0, pcs = 0, owed = 0, fullSum = 0, gifts = 0, lines = 0, anyDep = false;
     var gc = div('ocard');
 
     var head = div('ocard-head');
@@ -2740,6 +2777,29 @@ function renderOrdersTable(orders, holder, isAllView) {
       if (tel.length >= 9) ph.href = 'tel:' + tel;
       sub.appendChild(ph);
     }
+    var seq = o0.remark !== 'POS' ? orderSeq(o0) : null;
+    if (seq && seq.of > 1) {
+      var tag = document.createElement('span');
+      tag.className = 'ocard-seq' + (seq.n > 1 ? ' added' : '');
+      tag.textContent = seq.n > 1 ? '＋ สั่งเพิ่ม · ครั้งที่ ' + seq.n : 'สั่งครั้งแรก';
+      if (seq.n > 1) tag.title = 'สั่งเพิ่มหลังออเดอร์แรก (' + formatDate(seq.first) + ')';
+      sub.appendChild(tag);
+      if (seq.n > 1) gc.classList.add('ocard-added');
+    }
+    if (seq && seq.bills > 1) {
+      var bt = document.createElement('span'); bt.className = 'ocard-bill'; bt.textContent = 'บิล ' + seq.bill;
+      bt.title = 'ของแถมนับแยกตามบิล'; sub.appendChild(bt);
+    }
+    if (o0.remark !== 'POS') {
+      var payable = g.items.filter(function(o) { return o.payType !== 'Gift' && o.status !== 'ยกเลิก'; });
+      var nPaid = payable.filter(orderPaid).length;
+      if (payable.length) {
+        var pp = document.createElement('span');
+        pp.className = 'ocard-pay ' + (nPaid === payable.length ? 'paid' : nPaid ? 'part' : 'wait');
+        pp.textContent = nPaid === payable.length ? '✓ ชำระแล้ว' : nPaid ? 'ชำระบางส่วน' : 'รอชำระ';
+        sub.appendChild(pp);
+      }
+    }
     if (sub.childNodes.length) who.appendChild(sub);
     head.appendChild(who);
     var time = div('ocard-time'); time.textContent = formatDate(o0.timestamp); head.appendChild(time);
@@ -2753,8 +2813,11 @@ function renderOrdersTable(orders, holder, isAllView) {
 
     var items = div('ocard-items');
     g.items.forEach(function(o) {
-      var isDep = o.payType === 'Deposit';
-      sum += Number(o.total) || 0; if (o.payType !== 'Gift') pcs += Number(o.qty) || 0;
+      var isDep = o.payType === 'Deposit', isGift = o.payType === 'Gift';
+      sum += Number(o.total) || 0;
+      if (isGift) gifts += Number(o.qty) || 0;
+      else { pcs += Number(o.qty) || 0; lines++; fullSum += Math.max(Number(o.totalFull) || 0, Number(o.total) || 0); }
+      if (isDep) anyDep = true;
       if (isDep && Number(o.totalFull) > Number(o.total)) owed += Number(o.totalFull) - Number(o.total);
       var it = div('oitem');
       if (!isAllView) {
@@ -2763,8 +2826,12 @@ function renderOrdersTable(orders, holder, isAllView) {
         it.appendChild(sel);
       }
       var info = div('oitem-info');
-      var pn = div('oitem-name'); pn.textContent = o.product; info.appendChild(pn);
-      var oTags = tagMinis(itemTags(o.product, o.listId)); if (oTags) info.appendChild(oTags);
+      var pn = div('oitem-name'); pn.textContent = shortProduct(o); pn.title = o.product; info.appendChild(pn);
+      if (!isGift) {
+        var tg = Object.assign({}, itemTags(o.product, o.listId));
+        if (!isAllView) delete tg.series; // the round is already chosen
+        var oTags = tagMinis(tg); if (oTags) info.appendChild(oTags);
+      }
       // Every item says how it was paid: deposit (with its full price) or full
       info.appendChild(isDep
         ? div('oitem-sub', '<span class="badge badge-deposit">มัดจำ</span> ราคาเต็ม ' + escapeHtml(baht(o.totalFull || o.fullPrice * o.qty)))
@@ -2788,9 +2855,12 @@ function renderOrdersTable(orders, holder, isAllView) {
     }
 
     var foot = div('ocard-foot');
-    var cnt = div('ocard-count'); cnt.textContent = g.items.length + ' รายการ · ' + pcs + ' ชิ้น'; foot.appendChild(cnt);
-    if (owed > 0) { var ow = div('ocard-owed'); ow.textContent = 'ค้างชำระ ' + baht(owed); foot.appendChild(ow); }
-    var tot = div('ocard-total'); tot.innerHTML = 'รวม <strong>' + escapeHtml(baht(sum)) + '</strong>'; foot.appendChild(tot);
+    var cnt = div('ocard-count'); cnt.textContent = lines + ' รายการ · ' + pcs + ' ชิ้น' + (gifts ? ' · ของแถม ' + gifts : ''); foot.appendChild(cnt);
+    if (owed > 0) { var ow = div('ocard-owed'); ow.textContent = 'ค้าง ' + baht(owed); ow.title = 'ส่วนที่เหลือของสินค้ามัดจำ (ชำระเมื่อของถึงไทย)'; foot.appendChild(ow); }
+    var tot = div('ocard-total');
+    tot.innerHTML = (anyDep ? 'มัดจำ' : 'รวม') + ' <strong>' + escapeHtml(baht(sum)) + '</strong>' +
+      (anyDep && fullSum > sum ? '<small class="ocard-full">ยอดเต็ม ' + escapeHtml(baht(fullSum)) + '</small>' : '');
+    foot.appendChild(tot);
     gc.appendChild(foot);
 
     var shippedN = g.items.filter(function(o) { return o.shippedAt; }).length;
@@ -2810,8 +2880,8 @@ function renderOrdersTable(orders, holder, isAllView) {
       mvBtn.title = 'ย้ายสินค้าไปออเดอร์ของลูกค้าคนอื่น (หรือลากสินค้าไปวางบนการ์ดอื่น)';
       ship.appendChild(mvBtn);
       var rmBtn = makeBtn('btn btn-ghost btn-sm', '&#x1F5D1; ลบบิล', (function(items, who, paid) { return function() { confirmRemoveOrder(items, who, paid); }; })(g.items, o0.customer, pays.length));
-      rmBtn.title = 'ลบออเดอร์นี้ทั้งบิล (เช่น ลูกค้าไม่โอน) และคืนสต็อก'; rmBtn.style.color = 'var(--error)';
-      ship.appendChild(rmBtn);
+      rmBtn.title = 'ลบออเดอร์นี้ทั้งบิล (เช่น ลูกค้าไม่โอน) และคืนสต็อก'; rmBtn.classList.add('ocard-del');
+      ship.insertBefore(rmBtn, ship.firstChild); // away from the everyday buttons
       var addBtn = makeBtn('btn btn-ghost btn-sm', '&#x2B; เพิ่มสินค้า', (function(gr) { return function() { openAddItemsModal(gr.items[0], gr.items[0].billNo || 1); }; })(g));
       addBtn.title = 'เพิ่มสินค้าให้ลูกค้าคนนี้ ของแถมนับรวมกับบิลนี้ แล้วแจ้งยอดที่ต้องโอนเพิ่ม';
       ship.appendChild(addBtn);
@@ -2831,20 +2901,50 @@ function renderOrdersTable(orders, holder, isAllView) {
     g.items.forEach(function(o) { s.push(o.tracking || '', o.status || '', o.product, tagSearchWords(o.product, o.listId)); });
     return (g.search = s.join(' ').toLowerCase());
   }
-  var shown = groups, drawn = 0, refreshDelBtn = null;
+  // One box per customer per round: their orders together, first order on top, the box
+  // placed where their newest order falls in the list. A single order is just its card.
+  function boxes(gs) {
+    var out = [], at = {};
+    gs.forEach(function(g) {
+      var o = g.first, k = o.remark === 'POS' ? 'pos|' + out.length : o.listId + '|' + normCust(o.customer);
+      if (at[k] === undefined) { at[k] = out.length; out.push([]); }
+      out[at[k]].push(g);
+    });
+    out.forEach(function(b) { b.sort(function(x, y) { return String(x.first.timestamp || '').localeCompare(String(y.first.timestamp || '')); }); });
+    return out;
+  }
+  function drawBox(b) {
+    if (b.length === 1) return drawCard(b[0]);
+    var box = div('ogroup'), o0 = b[0].first, total = 0, owed = 0, dep = false;
+    b.forEach(function(g) { g.items.forEach(function(o) {
+      total += Number(o.total) || 0; if (o.payType === 'Deposit') dep = true;
+      // same as each card's ค้างชำระ: the rest of deposit items
+      if (o.payType === 'Deposit' && Number(o.totalFull) > Number(o.total)) owed += Number(o.totalFull) - Number(o.total);
+    }); });
+    var head = div('ogroup-head');
+    var nm = document.createElement('span'); nm.className = 'ogroup-name'; nm.textContent = o0.customer || '—'; head.appendChild(nm);
+    var info = document.createElement('span'); info.className = 'ogroup-info';
+    info.textContent = b.length + ' ออเดอร์' + (isAllView && o0.shopName ? ' · ' + o0.shopName : '') + ' · ' + (dep ? 'มัดจำ ' : 'รวม ') + baht(total);
+    head.appendChild(info);
+    if (owed > 0) { var ow = document.createElement('span'); ow.className = 'ogroup-owed'; ow.textContent = 'ค้าง ' + baht(owed); head.appendChild(ow); }
+    box.appendChild(head);
+    b.forEach(function(g) { box.appendChild(drawCard(g)); });
+    return box;
+  }
+  var shown = boxes(groups), drawn = 0, refreshDelBtn = null;
   var more = makeBtn('btn btn-ghost olist-more', '', function() { drawMore(); });
   function drawMore(all) {
     var end = all ? shown.length : Math.min(shown.length, drawn + ORD_PAGE), frag = document.createDocumentFragment();
-    for (; drawn < end; drawn++) frag.appendChild(drawCard(shown[drawn]));
+    for (; drawn < end; drawn++) frag.appendChild(drawBox(shown[drawn]));
     list.appendChild(frag);
-    var left = shown.length - drawn;
+    var left = 0; for (var i = drawn; i < shown.length; i++) left += shown[i].length;
     more.style.display = left || !shown.length ? '' : 'none';
     more.disabled = !left;
-    more.textContent = left ? 'แสดงอีก ' + Math.min(ORD_PAGE, left) + ' · เหลือ ' + left + ' คำสั่งซื้อ' : 'ไม่พบคำสั่งซื้อที่ค้นหา';
+    more.textContent = left ? 'แสดงอีก · เหลือ ' + left + ' คำสั่งซื้อ' : 'ไม่พบคำสั่งซื้อที่ค้นหา';
   }
   _ordSearch = function(term) {
     term = String(term || '').toLowerCase().trim();
-    shown = term ? groups.filter(function(g) { return groupSearch(g).indexOf(term) !== -1; }) : groups;
+    shown = boxes(term ? groups.filter(function(g) { return groupSearch(g).indexOf(term) !== -1; }) : groups);
     drawn = 0; list.innerHTML = ''; drawMore();
     if (el('orderSelAll')) el('orderSelAll').checked = false;
     if (refreshDelBtn) refreshDelBtn();
@@ -2859,14 +2959,23 @@ function renderOrdersTable(orders, holder, isAllView) {
   // Bottom bar (single list only — delete addresses that list's rows): select all + delete
   if (!isAllView) {
     var bar = div('sticky-save-bar obar');
-    var allLbl = document.createElement('label'); allLbl.className = 'obar-all';
+    var selToggle = makeBtn('btn btn-ghost obar-toggle', '&#x2611;&#xFE0F; เลือกหลายรายการ', function() {
+      var on = !list.classList.contains('selecting');
+      list.classList.toggle('selecting', on); bar.classList.toggle('selecting', on);
+      selToggle.innerHTML = on ? 'เสร็จ' : '&#x2611;&#xFE0F; เลือกหลายรายการ';
+      if (!on) { list.querySelectorAll('.order-sel,.ocard-sel').forEach(function(cb) { cb.checked = false; cb.indeterminate = false; }); allChk.checked = false; refreshDelBtn(); }
+    });
+    selToggle.type = 'button';
+    bar.appendChild(selToggle);
+    var allLbl = document.createElement('label'); allLbl.className = 'obar-all obar-sel';
     var allChk = document.createElement('input'); allChk.type = 'checkbox'; allChk.id = 'orderSelAll';
     allLbl.appendChild(allChk); allLbl.appendChild(document.createTextNode(' ทั้งหมด'));
     bar.appendChild(allLbl);
-    var selInfo = document.createElement('span'); selInfo.className = 'save-count'; selInfo.id = 'orderSelCount'; selInfo.textContent = 'ยังไม่ได้เลือก';
+    var selInfo = document.createElement('span'); selInfo.className = 'save-count obar-sel'; selInfo.id = 'orderSelCount'; selInfo.textContent = 'ยังไม่ได้เลือก';
     bar.appendChild(selInfo);
     delSelBtn.style.display = '';
     delSelBtn.disabled = true;
+    delSelBtn.classList.add('obar-sel');
     bar.appendChild(delSelBtn);
     card.appendChild(bar);
   }
@@ -2878,7 +2987,7 @@ function renderOrdersTable(orders, holder, isAllView) {
       delSelBtn.disabled = !n;
       delSelBtn.innerHTML = '&#x1F5D1; ลบที่เลือก' + (n ? ' (' + n + ')' : '');
       el('orderSelCount').textContent = n ? 'เลือก ' + n + ' รายการ' : 'ยังไม่ได้เลือก';
-      el('orderSelCount').className = 'save-count' + (n ? ' has-changes' : '');
+      el('orderSelCount').className = 'save-count obar-sel' + (n ? ' has-changes' : '');
       // A card's box mirrors its items: all → checked, some → dash
       list.querySelectorAll('.ocard').forEach(function(c) {
         var all = c.querySelectorAll('.order-sel'), on = c.querySelectorAll('.order-sel:checked').length;
