@@ -2332,6 +2332,7 @@ function renderOrdersPanel() {
     selectedSheetId = 'ALL'; selectedSheetName = 'รวมทุกรายการ'; 
     setTopbar('คำสั่งซื้อ', 'จาก: ทุกรายการ'); renderOrdersPanel(); 
   });
+  btnAll.setAttribute('data-keep', '');
   btnRow.appendChild(btnAll);
 
   // Use visibleLists instead of allLists
@@ -2343,6 +2344,7 @@ function renderOrdersPanel() {
     btnRow.appendChild(btn);
   }
   pickerCard.appendChild(btnRow); wrap.appendChild(pickerCard);
+  addListFind(pickerCard, btnRow);
 
   var tableHolder = document.createElement('div'); tableHolder.id = 'ordersTable';
   if (!selectedSheetId) tableHolder.appendChild(div('state-empty', '&#x1F4CC; เลือกรายการด้านบนเพื่อดูคำสั่งซื้อ'));
@@ -2390,6 +2392,45 @@ function loadOrders(sheetId) {
   }).adminGetOrders(sheetId);
 }
 
+// List picker search: with many lists open the chips run far off to the side,
+// so typing part of a name hides the chips that don't match. The term is kept
+// across re-renders (picking a list redraws the panel). Also scrolls the chosen
+// chip into view.
+var _listFindTerm = '';
+function addListFind(pickerCard, btnRow) {
+  var chips = btnRow.querySelectorAll('button');
+  chips.forEach(function(b) { b.setAttribute('data-name', b.textContent.toLowerCase()); });
+  if (chips.length > 6) {
+    var findWrap = div('list-find');
+    var findRow = div('search-row'); findRow.innerHTML = SVG_SEARCH;
+    var findInp = document.createElement('input');
+    findInp.type = 'search';
+    findInp.placeholder = 'ค้นหารายการสั่งซื้อ (' + chips.length + ' รายการ)';
+    findInp.value = _listFindTerm;
+    var findNone = div('list-find-none', 'ไม่พบรายการที่ค้นหา');
+    var applyFind = function() {
+      var t = findInp.value.toLowerCase().trim(), n = 0;
+      _listFindTerm = findInp.value;
+      chips.forEach(function(b) {
+        // "ทุกรายการ (รวม)" always stays
+        var on = !t || b.hasAttribute('data-keep') || b.getAttribute('data-name').indexOf(t) !== -1;
+        b.style.display = on ? '' : 'none'; if (on && !b.hasAttribute('data-keep')) n++;
+      });
+      findNone.style.display = n ? 'none' : '';
+    };
+    findInp.oninput = function() { applyFind(); btnRow.scrollLeft = 0; };
+    findRow.appendChild(findInp); findWrap.appendChild(findRow);
+    btnRow.parentNode.insertBefore(findNone, btnRow.nextSibling);
+    // Sits on the heading row, right of "เลือกรายการสั่งซื้อ"
+    var head = pickerCard.querySelector('.section-card-header');
+    if (head) head.appendChild(findWrap); else pickerCard.insertBefore(findWrap, btnRow);
+    applyFind();
+  }
+  setTimeout(function() {
+    var on = btnRow.querySelector('.btn-primary:not([data-keep])');
+    if (on && on.offsetLeft + on.offsetWidth > btnRow.scrollLeft + btnRow.clientWidth) btnRow.scrollLeft = on.offsetLeft - btnRow.offsetLeft - 8;
+  }, 0);
+}
 // ── Orders: date range + view (order cards / per-item sales summary) ──
 var _ordRange = { preset: 'all', from: '', to: '' };
 var _ordView = 'orders'; // 'orders' | 'items'
@@ -2631,7 +2672,9 @@ function renderOrdersTable(orders, holder, isAllView) {
     delSelBtn = makeBtn('btn btn-danger btn-sm', '&#x1F5D1; ลบที่เลือก', function() { confirmDeleteSelectedOrders(); });
     delSelBtn.id = 'orderDelSelBtn';
   }
-  rightWrap.appendChild(openShopBtn);
+  // เปิดชีต only when the picked list has a sheet linked (never in the all-lists view)
+  var hasSheet = selectedSheetId && selectedSheetId !== 'ALL' && allLists.some(function(l) { return l.sheetId === selectedSheetId && l.url; });
+  if (hasSheet) rightWrap.appendChild(openShopBtn);
   rightWrap.appendChild(searchWrap);
 
   hdr.appendChild(rightWrap);
@@ -2823,6 +2866,7 @@ function renderOrdersTable(orders, holder, isAllView) {
       if (!isAllView) {
         var sel = document.createElement('input'); sel.type = 'checkbox'; sel.className = 'order-sel';
         sel.setAttribute('data-row', o.rowIndex); sel.setAttribute('aria-label', 'เลือก ' + o.product);
+        sel._order = o; // for อัปเดตสถานะ on the selected items
         it.appendChild(sel);
       }
       var info = div('oitem-info');
@@ -2946,7 +2990,6 @@ function renderOrdersTable(orders, holder, isAllView) {
     term = String(term || '').toLowerCase().trim();
     shown = boxes(term ? groups.filter(function(g) { return groupSearch(g).indexOf(term) !== -1; }) : groups);
     drawn = 0; list.innerHTML = ''; drawMore();
-    if (el('orderSelAll')) el('orderSelAll').checked = false;
     if (refreshDelBtn) refreshDelBtn();
   };
   drawMore();
@@ -2956,53 +2999,99 @@ function renderOrdersTable(orders, holder, isAllView) {
     new IntersectionObserver(function(en) { if (en[0].isIntersecting && drawn < shown.length) drawMore(); }, { rootMargin: '800px' }).observe(more);
   }
 
-  // Bottom bar (single list only — delete addresses that list's rows): select all + delete
+  // Toolbar under the heading (single list only — delete addresses that list's
+  // rows): เลือกทั้งหมด · tags · อัปเดตสถานะ · ลบ. Every item has a tick box, so single
+  // items can be picked too; the two actions work on whatever is ticked.
   if (!isAllView) {
-    var bar = div('sticky-save-bar obar');
-    var selToggle = makeBtn('btn btn-ghost obar-toggle', '&#x2611;&#xFE0F; เลือกหลายรายการ', function() {
-      var on = !list.classList.contains('selecting');
-      list.classList.toggle('selecting', on); bar.classList.toggle('selecting', on);
-      selToggle.innerHTML = on ? 'เสร็จ' : '&#x2611;&#xFE0F; เลือกหลายรายการ';
-      if (!on) { list.querySelectorAll('.order-sel,.ocard-sel').forEach(function(cb) { cb.checked = false; cb.indeterminate = false; }); allChk.checked = false; refreshDelBtn(); }
+    list.classList.add('selecting');
+    var acts = div('otool-row'); card.insertBefore(acts, list);
+    var allBtn = makeBtn('btn btn-ghost btn-sm obar-toggle', '', function() {
+      var every = allTicked();
+      // Select-all covers every order matching the current search, so the rest are drawn first
+      // ponytail: draws them all at once; fine for a rare bulk action, slow past a few thousand
+      if (!every) drawMore(true);
+      list.querySelectorAll('.order-sel').forEach(function(cb) { cb.checked = !every; });
+      refreshDelBtn();
     });
-    selToggle.type = 'button';
-    bar.appendChild(selToggle);
-    var allLbl = document.createElement('label'); allLbl.className = 'obar-all obar-sel';
-    var allChk = document.createElement('input'); allChk.type = 'checkbox'; allChk.id = 'orderSelAll';
-    allLbl.appendChild(allChk); allLbl.appendChild(document.createTextNode(' ทั้งหมด'));
-    bar.appendChild(allLbl);
-    var selInfo = document.createElement('span'); selInfo.className = 'save-count obar-sel'; selInfo.id = 'orderSelCount'; selInfo.textContent = 'ยังไม่ได้เลือก';
-    bar.appendChild(selInfo);
+    allBtn.type = 'button';
     delSelBtn.style.display = '';
-    delSelBtn.disabled = true;
-    delSelBtn.classList.add('obar-sel');
-    bar.appendChild(delSelBtn);
-    card.appendChild(bar);
+    delSelBtn.className = 'btn btn-danger btn-sm obar-toggle';
+    var stBtn = makeBtn('btn btn-primary btn-sm obar-toggle', '', function() {
+      var items = [].map.call(list.querySelectorAll('.order-sel:checked'), function(cb) { return cb._order; }).filter(Boolean);
+      if (!items.length) { toast('ยังไม่ได้เลือกคำสั่งซื้อ', 'error'); return; }
+      openStatusModal(items, { noPick: true });
+    });
+    stBtn.type = 'button';
+    acts.appendChild(allBtn); acts.appendChild(stBtn); acts.appendChild(delSelBtn);
   }
   holder.appendChild(card);
 
   if (!isAllView) {
+    var allTicked = function() {
+      var boxes = list.querySelectorAll('.order-sel');
+      return drawn >= shown.length && boxes.length > 0 && list.querySelectorAll('.order-sel:checked').length === boxes.length;
+    };
     refreshDelBtn = function() {
-      var n = list.querySelectorAll('.order-sel:checked').length;
-      delSelBtn.disabled = !n;
-      delSelBtn.innerHTML = '&#x1F5D1; ลบที่เลือก' + (n ? ' (' + n + ')' : '');
-      el('orderSelCount').textContent = n ? 'เลือก ' + n + ' รายการ' : 'ยังไม่ได้เลือก';
-      el('orderSelCount').className = 'save-count obar-sel' + (n ? ' has-changes' : '');
+      var n = list.querySelectorAll('.order-sel:checked').length, c = n ? ' (' + n + ')' : '';
+      delSelBtn.disabled = !n; stBtn.disabled = !n;
+      delSelBtn.innerHTML = '&#x1F5D1; ลบ' + c;
+      stBtn.innerHTML = '&#x1F4E6; อัปเดต<span class="obar-long">สถานะ</span>' + c;
+      var every = allTicked();
+      allBtn.innerHTML = every ? '&#x2715; ไม่เลือก' : '&#x2611;&#xFE0F; <span class="obar-long">เลือก</span>ทั้งหมด';
+      allBtn.className = 'btn btn-sm obar-toggle ' + (every ? 'btn-primary' : 'btn-ghost');
       // A card's box mirrors its items: all → checked, some → dash
       list.querySelectorAll('.ocard').forEach(function(c) {
         var all = c.querySelectorAll('.order-sel'), on = c.querySelectorAll('.order-sel:checked').length;
         var gs = c.querySelector('.ocard-sel'); gs.checked = on === all.length; gs.indeterminate = on > 0 && on < all.length;
       });
     };
-    card.addEventListener('change', function(e) {
-      if (e.target.id === 'orderSelAll') {
-        // Select-all covers every order matching the current search, so the rest are drawn first
-        // ponytail: draws them all at once; fine for a rare bulk delete, slow past a few thousand
-        if (e.target.checked) drawMore(true);
-        list.querySelectorAll('.ocard').forEach(function(c) {
-          c.querySelectorAll('.order-sel').forEach(function(cb) { cb.checked = e.target.checked; });
+    // Tag chips after the toolbar buttons (scroll sideways): tap "พวงกุญแจ" to tick every
+    // keychain in this list, then ลบ / อัปเดตสถานะ in the top bar; tap again to untick.
+    // Types first, then characters and series, each by how many items have it.
+    var tagChips = [];
+    if (_tagM) {
+      var tagOf = function(o) { return o._tags || (o._tags = itemTags(o.product, o.listId)); };
+      var seen = {};
+      ['type', 'char', 'series'].forEach(function(k) {
+        var cnt = {};
+        orders.forEach(function(o) { (tagOf(o)[k] || []).forEach(function(t) { cnt[t] = (cnt[t] || 0) + 1; }); });
+        Object.keys(cnt).sort(function(a, b) { return cnt[b] - cnt[a] || a.localeCompare(b); }).forEach(function(t) {
+          if (seen[k + '|' + t]) return; seen[k + '|' + t] = true;
+          tagChips.push({ kind: k, tag: t, n: cnt[t] });
         });
-      } else if (e.target.classList.contains('ocard-sel')) {
+      });
+    }
+    if (tagChips.length) {
+      var tagRow = div('slider-wrap otag-row');
+      tagChips.forEach(function(c) {
+        var has = function(o) { return (tagOf(o)[c.kind] || []).indexOf(c.tag) !== -1; };
+        c.boxes = function() { return [].filter.call(list.querySelectorAll('.order-sel'), function(cb) { return cb._order && has(cb._order); }); };
+        c.btn = makeBtn('btn btn-ghost btn-sm otag otag-' + c.kind, '', function() {
+          var on = !c.btn.classList.contains('on');
+          if (on) drawMore(true);
+          c.boxes().forEach(function(cb) { cb.checked = on; });
+          refreshDelBtn();
+        });
+        c.btn.type = 'button';
+        c.btn.innerHTML = escapeHtml(c.tag) + ' <span class="otag-n">' + c.n + '</span>';
+        tagRow.appendChild(c.btn);
+      });
+      // เลือกทั้งหมด · tags · อัปเดตสถานะ · ลบ
+      acts.insertBefore(tagRow, stBtn);
+    }
+    var baseRefresh = refreshDelBtn;
+    refreshDelBtn = function() {
+      baseRefresh();
+      // A chip is lit while all its items are ticked
+      tagChips.forEach(function(c) {
+        var b = c.boxes(), on = drawn >= shown.length && b.length > 0 && b.every(function(cb) { return cb.checked; });
+        c.btn.classList.toggle('on', on);
+        c.btn.classList.toggle('btn-primary', on); c.btn.classList.toggle('btn-ghost', !on);
+      });
+    };
+    refreshDelBtn();
+    card.addEventListener('change', function(e) {
+      if (e.target.classList.contains('ocard-sel')) {
         e.target.closest('.ocard').querySelectorAll('.order-sel').forEach(function(cb) { cb.checked = e.target.checked; });
       } else if (!e.target.classList.contains('order-sel')) return;
       refreshDelBtn();
@@ -6462,12 +6551,13 @@ function renderProductsPanel() {
     var btn = makeBtn(it.sheetId === selectedSheetId ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm', it.name, (function(item) {
       return function() { 
         selectedSheetId = item.sheetId; selectedSheetName = item.name; currentProductsSheetId = item.sheetId; 
-        setTopbar('สินค้า', 'จาก: ' + item.name); renderProductsPanel(); 
+        setTopbar('สินค้า', 'จาก: ' + item.name); renderProductsPanel();
       };
     })(it));
     btnRow.appendChild(btn);
   }
   pickerCard.appendChild(btnRow); wrap.appendChild(pickerCard);
+  addListFind(pickerCard, btnRow);
 
   var prodHolder = document.createElement('div'); prodHolder.id = 'productsTable';
   if (!selectedSheetId) prodHolder.appendChild(div('state-empty', '&#x1F4CC; เลือกรายการด้านบนเพื่อดูสินค้า'));

@@ -1421,6 +1421,28 @@ body.touch-dragging *{-webkit-touch-callout:none;}
 .ocard-ship .ocard-del + .ocard-ship-info{flex:1;}
 .olist:not(.selecting) .order-sel,.olist:not(.selecting) .ocard-sel{display:none;}
 .obar:not(.selecting) .obar-sel{display:none!important;}
-.obar-toggle{min-height:44px;}
+.obar-toggle{white-space:nowrap;}
+/* Search box above the list picker chips */
+.list-find{flex:0 1 340px;min-width:0;}
+@media(max-width:850px){.list-find{flex:none;}}
+@media(max-width:560px){
+  .content:has(.ord-ctl) .section-card:has(>.slider-wrap)>.section-card-header:has(>.list-find){display:flex;margin-bottom:10px;}
+  .content:has(.ord-ctl) .section-card-header:has(>.list-find)>.section-card-title{display:none;}
+}
+.list-find .search-row input{flex:1;width:auto;min-width:0;}
+.list-find-none{font-size:.8rem;color:var(--text-3);margin-top:6px;}
 .ogroup .ocard-name,.ogroup .ocard-phone{display:none;}
 @media(max-width:850px){.btn-sm{min-height:44px;}.ocard input[type=checkbox],.obar input[type=checkbox]{width:24px;height:24px;}}
+/* Order list toolbar under the heading: เลือกทั้งหมด · tag chips · อัปเดตสถานะ · ลบ
+   (chips scroll sideways). Phones: buttons share one row, chips below */
+.otool-row{display:flex;align-items:center;gap:8px;margin:-4px 0 14px;}
+.otool-row>.obar-toggle{flex:0 0 auto;}
+.otag-row{flex:1 1 0;min-width:0;align-items:center;margin:0;padding-bottom:4px;}
+@media(max-width:850px){
+  .otool-row{flex-wrap:wrap;}
+  .otool-row>.obar-toggle{flex:1 1 0;min-width:0;padding:0 6px;justify-content:center;}
+  .otag-row{flex:1 1 100%;order:1;} /* phones: chips on their own row below */
+}
+@media(max-width:420px){.obar-long{display:none;}}
+.otag-n{font-size:.72rem;font-weight:700;opacity:.65;margin-left:2px;}
+.otag.on .otag-n{opacity:.9;}
