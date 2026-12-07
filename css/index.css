@@ -169,7 +169,13 @@ td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: midd
 .notice { color: var(--error); font-weight: 600; font-size: 0.85rem; margin-top: 4px; }
 .card { background: var(--surface); border-radius: var(--radius-lg); padding: 18px; margin: 12px 0; box-shadow: var(--shadow-sm); border: 1.5px solid var(--border); }
 .card h3 { font-size: 1rem; font-weight: 700; color: var(--text); margin-bottom: 4px; }
-.receipt-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1.5px dashed var(--border); }
+.receipt-footer { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.receipt-footer .summary-total-bar { margin: 0; gap: 10px; }
+.receipt-footer .summary-total-label { white-space: nowrap; }
+.receipt-footer .summary-total-amount { font-size: clamp(1.05rem, 5vw, 1.4rem); white-space: nowrap; text-align: right; }
+.receipt-footer .full-line { margin: 0 2px; }
+.receipt-footer .btn-download { justify-content: center; min-height: 48px; width: 100%; font-size: 0.95rem; }
+.receipt-meta { margin: 0 0 6px; }
 .total-price { font-weight: 700; font-size: 1rem; color: var(--text); }
 .btn-download { display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #00C896 0%, #00A87A 100%); color: #fff; border: none; border-radius: var(--radius-sm); padding: 10px 18px; font-size: 0.85rem; font-weight: 700; cursor: pointer; font-family: var(--font); white-space: nowrap; box-shadow: 0 4px 12px rgba(0,200,150,0.25); transition: all 0.2s; }
 .btn-download:hover { opacity: 0.92; }

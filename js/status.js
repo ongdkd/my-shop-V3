@@ -117,6 +117,45 @@
   function itemName(o) {
     return o.product + (o.payType === 'Deposit' ? ' (มัดจำ)' : o.payType === 'Gift' ? ' (ของแถม)' : '');
   }
+  // รอชำระเงิน: each item like the shop's order summary — photo, name, the chosen
+  // option as a tag, qty × price, and the full price when only a deposit is due.
+  // productName/image come with 2026-12-07-status-item-photos.sql (without it: no photo).
+  function optionOf(o) {
+    var base = o.productName || '';
+    if (base && o.product.length > base.length + 3 && o.product.indexOf(base + ' (') === 0 && /\)$/.test(o.product)) {
+      return { name: base, option: o.product.slice(base.length + 2, -1) };
+    }
+    return { name: o.product, option: '' };
+  }
+  function priceRow(o) {
+    var row = h('div', 'st-item st-pitem'), n = optionOf(o), qty = Number(o.qty) || 1;
+    var gift = o.payType === 'Gift', dep = o.payType === 'Deposit';
+    var pic = h('div', 'st-pthumb');
+    if (/^https?:\/\//.test(o.image || '')) {
+      var im = document.createElement('img'); im.src = o.image; im.alt = ''; im.loading = 'lazy';
+      im.onerror = function () { im.remove(); pic.textContent = gift ? '🎁' : '🛍️'; };
+      pic.appendChild(im);
+    } else pic.textContent = gift ? '🎁' : '🛍️';
+    row.appendChild(pic);
+    var main = h('div', 'st-item-main');
+    main.appendChild(h('div', 'st-pname', gift ? n.name.replace(/^ของแถม\s*:\s*/, '') : n.name));
+    var tags = h('div', 'st-ptags');
+    if (n.option) tags.appendChild(h('span', 'st-ptag', n.option));
+    if (gift) tags.appendChild(h('span', 'st-ptag gift', 'ของแถม'));
+    if (dep) tags.appendChild(h('span', 'st-ptag dep', 'มัดจำ'));
+    if (tags.children.length) main.appendChild(tags);
+    var line = h('div', 'st-pline');
+    if (gift) line.appendChild(document.createTextNode(qty + ' ชิ้น · ฟรี'));
+    else {
+      line.appendChild(document.createTextNode(qty + ' x ' + baht(Number(o.total) / qty) + ' = '));
+      line.appendChild(h('strong', '', baht(o.total)));
+    }
+    main.appendChild(line);
+    if (dep && Number(o.totalFull) > Number(o.total)) main.appendChild(h('div', 'st-pfull', 'ราคาเต็ม: ' + baht(Number(o.totalFull) / qty) + (qty > 1 ? ' / ชิ้น' : '')));
+    if (o.status && o.status !== 'ยกเลิก') main.appendChild(h('span', 'st-pill custom', o.status));
+    row.appendChild(main);
+    return row;
+  }
   // The amount to pay, big, where the customer looks for it
   function amountBox(label, amount) {
     var box = h('div', 'st-due');
@@ -272,6 +311,7 @@
       l.items.forEach(function (o) { parcels[o.shippedAt ? o.tracking || '-' : ''] = true; });
       var keys = Object.keys(parcels), oneParcel = keys.length === 1 && keys[0] !== '' && keys[0] !== '-';
       sameTogether(l.items).forEach(function (o) {
+        if (tab.id === 'pay') { card.appendChild(priceRow(o)); return; }
         var st = oneParcel ? null : webStatus(o);
         if (tab.id === 'arrive' && ARRIVED.test(o.status)) st = { text: 'ถึงไทยแล้ว · รอร้านสรุปค่าส่ง', cls: 'custom' };
         card.appendChild(itemRow(itemName(o), o.qty, st, o.shippedAt && !oneParcel ? o.tracking : '', '', o.courier, ctx.trackStatus[o.tracking]));
@@ -285,7 +325,17 @@
 
       var foot = h('div', 'st-card-foot');
       if (tab.id === 'pay') {
-        foot.appendChild(amountBox('ยอดที่ต้องโอน · ' + pcs + ' ชิ้น', baht(sum)));
+        var deposit = l.items.some(function (o) { return o.payType === 'Deposit'; });
+        var due = amountBox('ยอดที่ต้องโอน · ' + pcs + ' ชิ้น', baht(sum) + (deposit ? ' (มัดจำ)' : ''));
+        foot.appendChild(due);
+        if (owed > 0) {
+          var full = 0;
+          l.items.forEach(function (o) { full += o.payType === 'Deposit' && Number(o.totalFull) > Number(o.total) ? Number(o.totalFull) : Number(o.total) || 0; });
+          var later = h('div', 'st-later');
+          later.appendChild(h('span', '', 'ราคาเต็ม ' + baht(full)));
+          later.appendChild(h('span', '', 'จ่ายส่วนที่เหลือทีหลัง ' + baht(owed)));
+          due.appendChild(later);
+        }
         var btns = h('div', 'st-foot-btns');
         btns.appendChild(payButton('🧾 ใบสั่งซื้อ', function () { openOrderSlip(l, sum, pcs); }, true));
         btns.appendChild(payButton('ส่งสลิป', function () { openPay({ listId: l.id, title: l.name, amount: sum }); }));
@@ -318,6 +368,9 @@
     var W = 720, P = bg ? 48 : 40, F = "'Noto Sans Thai', 'Sora', sans-serif";
     var c = document.createElement('canvas'), ctx = c.getContext('2d');
     var font = function (px, w) { ctx.font = (w || 400) + ' ' + px + 'px ' + F; };
+    // Right-aligned text placed by its measured width: Safari on iPhone/iPad ignored
+    // textAlign 'right' here, so prices ran off the right edge of the picture
+    var right = function (t, x, y) { ctx.textAlign = 'left'; ctx.fillText(t, x - ctx.measureText(t).width, y); };
     // Measure first: each item is its wrapped name with qty and price on the right
     font(24, 500);
     var rows = l.items.map(function (o) {
@@ -351,7 +404,7 @@
       ctx.fillStyle = grad; ctx.fillRect(0, 0, W, 150);
       ctx.fillStyle = '#FFFFFF'; font(38, 700); ctx.fillText('Kagayaku Shop', P, 70);
       font(24, 500); ctx.fillText('ใบสรุปคำสั่งซื้อ', P, 112);
-      ctx.textAlign = 'right'; font(20, 400); ctx.fillText(day(new Date()), W - P, 112); ctx.textAlign = 'left';
+      font(20, 400); right(day(new Date()), W - P, 112);
     }
     var y = top + 46;
     ctx.fillStyle = '#8A6577'; font(22, 400); ctx.fillText('ลูกค้า: ' + current.name, P, y); y += 44;
@@ -363,16 +416,14 @@
       y += 30;
       ctx.fillStyle = r.gift ? '#C94B82' : '#4A2E3D'; font(24, 500);
       r.lines.forEach(function (t, i) { ctx.fillText(t, P, y + i * 32); });
-      ctx.textAlign = 'right';
-      ctx.fillStyle = '#8A6577'; font(22, 400); ctx.fillText(r.qty, W - P - 130, y);
-      ctx.fillStyle = r.gift ? '#C94B82' : '#4A2E3D'; font(24, 600); ctx.fillText(r.price, W - P, y);
-      ctx.textAlign = 'left';
+      ctx.fillStyle = '#8A6577'; font(22, 400); right(r.qty, W - P - 130, y);
+      ctx.fillStyle = r.gift ? '#C94B82' : '#4A2E3D'; font(24, 600); right(r.price, W - P, y);
       y += r.lines.length * 32 - 4;
     });
     y += 14;
     ctx.fillStyle = '#FDE8F1'; ctx.fillRect(P, y, W - P * 2, 80);
     ctx.fillStyle = '#8A6577'; font(22, 500); ctx.fillText('ยอดที่ต้องโอน · ' + pcs + ' ชิ้น', P + 20, y + 49);
-    ctx.textAlign = 'right'; ctx.fillStyle = '#C94B82'; font(36, 700); ctx.fillText(baht(sum), W - P - 20, y + 53); ctx.textAlign = 'left';
+    ctx.fillStyle = '#C94B82'; font(36, 700); right(baht(sum), W - P - 20, y + 53);
     y += 80 + 44;
     ctx.fillStyle = '#4A2E3D'; font(22, 600); ctx.fillText('ช่องทางการชำระเงิน', P, y); y += 34;
     ctx.fillStyle = '#8A6577'; font(21, 400);

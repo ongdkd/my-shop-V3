@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/@dotlottie/player-component@latest/dist/dotlottie-player.mjs" type="module"></script>
-<link rel="stylesheet" href="css/index.css?v=20261122p">
+<link rel="stylesheet" href="css/index.css?v=20261207a">
 <link rel="stylesheet" href="css/theme-pink.css?v=20261102c">
 <script src="js/season.js?v=xmas-intro-2"></script>
 </head>
@@ -193,10 +193,13 @@
     </div>
     <div class="card" id="receipt">
       <h3>&#x1F9FE; รายละเอียดการสั่งซื้อ</h3>
-      <p class="notice" style="margin-top:4px;">*รบกวนดาวน์โหลดหรือแคปภาพใบยืนยันคำสั่งซื้อส่งให้แม่ค้าด้วยค่ะ*</p>
       <div id="orderSummary" style="margin-top:10px;"></div>
       <div class="receipt-footer">
-        <div id="orderTotal" class="total-price"></div>
+        <div class="summary-total-bar">
+          <span class="summary-total-label">&#x1F4B3; ยอดรวมทั้งหมด</span>
+          <span id="orderTotal" class="summary-total-amount"></span>
+        </div>
+        <div class="full-line" id="orderFullLine" hidden></div>
         <button class="btn-download" id="downloadBtn">&#x2B07; ดาวน์โหลดใบยืนยันคำสั่งซื้อ</button>
       </div>
     </div>
@@ -227,6 +230,6 @@
 <script src="js/api.js?v=20261203a"></script>
 <script src="js/tags.js?v=20261113a"></script>
 <script src="js/discount.js?v=20261122p"></script>
-<script src="js/index.js?v=20261122o"></script>
+<script src="js/index.js?v=20261207a"></script>
 </body>
 </html>

@@ -646,15 +646,20 @@ function onOrderSuccess(gifted){
   document.getElementById('summary').style.display='none';
   document.getElementById('confirmation').style.display='block';
   setFabVisible(false);
-  var pr=currentOrder.customerPhone?'<p style="margin:2px 0 10px;font-size:0.88rem;color:var(--text-2);"><strong>เบอร์โทร:</strong> '+escapeHtml(currentOrder.customerPhone)+'</p>':'';
-  var html='<p style="margin:0 0 2px;font-weight:700;font-size:0.95rem;">'+escapeHtml(currentOrder.customerName)+'</p>'+pr+'<ul style="list-style:none;padding:0;margin:0;">';
-  var total=0,hasDeposit=false;
+  // Same look as the order summary: chips, items, the total bar and the full-price line
+  var tq=0; currentOrder.items.forEach(function(x){tq+=Number(x.quantity)||0;});
+  var html='<div class="summary-meta receipt-meta"><div class="summary-meta-chip">&#x1F464; '+escapeHtml(currentOrder.customerName)+'</div>';
+  if(currentOrder.customerPhone) html+='<div class="summary-meta-chip">&#x1F4DE; '+escapeHtml(currentOrder.customerPhone)+'</div>';
+  html+='<div class="summary-meta-chip">&#x1F4E6; '+tq+' ชิ้น</div>';
+  if(currentOrder.hasDeposit) html+='<div class="summary-meta-chip accent">&#x1F4B0; มีรายการมัดจำ</div>';
+  html+='</div><ul style="list-style:none;padding:0;margin:0;">';
+  var total=0,full=0,hasDeposit=false;
   for(var i=0;i<currentOrder.items.length;i++){
     var item=currentOrder.items[i], p=findProduct(item.id); if(!p) continue;
     var up=item.isDeposit?Number(p.deposit):Number(p.price), it=up*item.quantity;
     if(item.isDeposit) hasDeposit=true;
     html+=buildItemHtml(p.image,p.name,item.selectedOption,item.quantity,up,it,item.isDeposit,p.price*item.quantity);
-    total+=Number(it)||0;
+    total+=Number(it)||0; full+=(Number(p.price)||0)*item.quantity;
   }
   html+='</ul>';
   // Gifts the server actually gave (a retried duplicate reports none — fall back to the preview)
@@ -667,7 +672,9 @@ function onOrderSuccess(gifted){
   document.getElementById('orderSummary').innerHTML=html;
   // Paid already? The status page opens the slip form for this order
   document.getElementById('sendSlipBtn').href='status.html?name='+encodeURIComponent(currentOrder.customerName)+'&pay='+encodeURIComponent(selectedSheetId||'');
-  document.getElementById('orderTotal').textContent=(hasDeposit?'ยอดรวมทั้งสิ้น: '+formatCurrency(total)+' (มัดจำ)':'ยอดรวมทั้งสิ้น: '+formatCurrency(total));
+  document.getElementById('orderTotal').textContent=hasDeposit?formatCurrency(total)+' (มัดจำ)':formatCurrency(total);
+  var ofl=document.getElementById('orderFullLine'); ofl.hidden=!hasDeposit;
+  ofl.innerHTML=hasDeposit?'<span>ราคาเต็ม <b>'+formatCurrency(full)+'</b></span><span>จ่ายส่วนที่เหลือทีหลัง <b>'+formatCurrency(full-total)+'</b></span>':'';
   showMessage('ยืนยันคำสั่งซื้อเรียบร้อยแล้ว','success');
   setTimeout(downloadReceipt,1500);
 }
@@ -783,6 +790,7 @@ function downloadReceipt() {
       useCORS: true,
       allowTaint: false,
       backgroundColor: '#ffffff',
+      ignoreElements: function (el) { return el.id === 'downloadBtn'; }, // the picture is the receipt only
       windowHeight: receipt.scrollHeight + 200
     })
     .then(function(canvas) {
