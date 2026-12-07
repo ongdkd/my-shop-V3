@@ -480,7 +480,7 @@ function fayeSuggestions() {
       break;
     case 'stock':
       list.push(['＋ เพิ่มสินค้า', openCreateStockModal], ['📋 เพิ่มหลาย', openBulkStockModal], Q.low,
-        ['🗑 เลือกลบ', function() { whSetDelMode(true); }]);
+        ['🗑 ลบที่เลือก', whDeleteSelected]);
       break;
     case 'restock':
       list.push(Q.low, Q.topProd, Q.waiting);
@@ -1694,6 +1694,32 @@ function div(cls, content) {
   if (content) d.innerHTML = content;
   return d;
 }
+// Top-bar button that can fold to just its icon; `order` 1 folds first
+function tbBtn(cls, icon, label, order, onclick) {
+  var b = makeBtn(cls + ' tb-btn', '<span class="tb-ic" aria-hidden="true">' + icon + '</span><span class="tb-lb">' + label + '</span>', onclick);
+  b.type = 'button'; b.title = label; b.setAttribute('aria-label', label);
+  b.dataset.shrink = order;
+  return b;
+}
+// Show full labels, then fold buttons to icons one at a time until the bar fits
+function fitTopbar() {
+  var bar = el('topbarActions'); if (!bar) return;
+  var btns = Array.prototype.slice.call(bar.querySelectorAll('.tb-btn[data-shrink]'));
+  btns.forEach(function(b) { b.classList.remove('tb-icon'); });
+  if (!btns.length) return;
+  btns.sort(function(a, b) { return a.dataset.shrink - b.dataset.shrink; });
+  function over() { return bar.scrollWidth > bar.clientWidth + 1; }
+  for (var i = 0; i < btns.length && over(); i++) btns[i].classList.add('tb-icon');
+}
+(function() {
+  var bar = el('topbarActions'); if (!bar) return;
+  var raf = 0;
+  function later() { cancelAnimationFrame(raf); raf = requestAnimationFrame(fitTopbar); }
+  if (window.ResizeObserver) new ResizeObserver(later).observe(bar.parentElement);
+  window.addEventListener('resize', later);
+  new MutationObserver(later).observe(bar, { childList: true });
+})();
+
 function makeBtn(cls, label, onclick) {
   var b = document.createElement('button');
   b.className = cls; b.innerHTML = label;
@@ -1869,16 +1895,17 @@ function loadBackupList() {
 function renderOrderLists() {
   setTopbar('ภาพรวม', allLists.length + ' รายการ');
   el('topbarActions').innerHTML = '';
-  var nb = makeBtn('btn btn-primary btn-sm', '&#x2B; สร้างรายการใหม่', openCreateOrderListModal);
-  var ob = makeBtn('btn btn-ghost btn-sm', '&#x1F6D2; เปิดหน้าสั่งซื้อ', function() {
+  // Last number shrinks to an icon first when the bar runs out of room
+  var nb = tbBtn('btn btn-primary btn-sm', '&#x2B;', 'สร้างรายการใหม่', 4, openCreateOrderListModal);
+  var ob = tbBtn('btn btn-ghost btn-sm', '&#x1F6D2;', 'เปิดหน้าสั่งซื้อ', 3, function() {
     google.script.run.withSuccessHandler(function(url) {
       window.open(url, '_blank'); 
     }).getWebAppUrl();
   });
-  var rb = makeBtn('btn btn-ghost btn-sm', '&#x21BB; รีเฟรช', function() { loadAllLists(renderOrderLists); });
+  var rb = tbBtn('btn btn-ghost btn-sm', '&#x21BB;', 'รีเฟรช', 2, function() { loadAllLists(renderOrderLists); });
   rb.style.marginLeft = '6px';
-  var bb = makeBtn('btn btn-ghost btn-sm', '&#x1F4BE; สำรองข้อมูล', openBackupsModal);
-  bb.title = 'สำรองอัตโนมัติทุกคืน · สำรองตอนนี้ · ดาวน์โหลด';
+  var bb = tbBtn('btn btn-ghost btn-sm', '&#x1F4BE;', 'สำรองข้อมูล', 1, openBackupsModal);
+  bb.title = 'สำรองข้อมูล — สำรองอัตโนมัติทุกคืน · สำรองตอนนี้ · ดาวน์โหลด';
   el('topbarActions').appendChild(nb); el('topbarActions').appendChild(ob); el('topbarActions').appendChild(rb); el('topbarActions').appendChild(bb);
  
   var wrap = document.createElement('div');
@@ -2348,6 +2375,7 @@ function renderOrdersPanel() {
 function loadAllOrders() {
   var holder = el('ordersTable'); if (!holder) return;
   holder.innerHTML = ''; holder.appendChild(makeSpinner());
+  _paidBills = null; loadPaidBills();
   google.script.run.withSuccessHandler(function(r) {
     try {
       var res = JSON.parse(r);
@@ -2376,7 +2404,7 @@ function loadOrders(sheetId) {
     try {
       var res = JSON.parse(r);
       if (res.status !== 'Success') { holder.innerHTML = ''; holder.appendChild(div('state-empty', '&#x26A0;&#xFE0F; ' + escapeHtml(res.message))); return; }
-      _ordPayments = res.payments || []; renderOrdersTable(res.orders, holder, false);
+      _ordPayments = res.payments || []; _paidBills = null; loadPaidBills(); renderOrdersTable(res.orders, holder, false);
     } catch(e) { holder.innerHTML = ''; holder.appendChild(div('state-empty', 'เกิดข้อผิดพลาด')); }
   }).adminGetOrders(sheetId);
 }
@@ -2534,6 +2562,64 @@ function buildItemSummary(orders) {
   return wrap;
 }
 
+// Order counts + money at a glance: one bar of collected vs still to collect
+function orderMoneyCard(m) {
+  var box = div('ostat');
+  var counts = div('ostat-counts');
+  [[m.orders, 'คำสั่งซื้อ'], [m.customers, 'ลูกค้า'], [m.pieces, 'ชิ้น']].forEach(function(c) {
+    var s = document.createElement('span');
+    var b = document.createElement('b'); b.textContent = Number(c[0]).toLocaleString('en-US'); s.appendChild(b);
+    s.appendChild(document.createTextNode(' ' + c[1])); counts.appendChild(s);
+  });
+  box.appendChild(counts);
+
+  var got = m.total - (m.known ? m.owed : 0);
+  var pct = m.total > 0 ? Math.round(got / m.total * 100) : 100;
+  var top = div('ostat-money');
+  var tl = div('ostat-total');
+  tl.appendChild(div('ostat-label', 'ยอดรวมทั้งหมด'));
+  var tv = div('ostat-big'); tv.textContent = fmt(m.total); tl.appendChild(tv);
+  top.appendChild(tl);
+  var pc = div('ostat-pct'); pc.textContent = m.known ? 'เก็บแล้ว ' + pct + '%' : '…'; top.appendChild(pc);
+  box.appendChild(top);
+
+  var bar = div('ostat-bar'); bar.setAttribute('role', 'img');
+  bar.setAttribute('aria-label', 'เก็บแล้ว ' + pct + '%');
+  var fill = div('ostat-fill'); fill.style.width = (m.known ? pct : 0) + '%'; bar.appendChild(fill);
+  box.appendChild(bar);
+
+  var leg = div('ostat-legend');
+  function item(cls, label, val, sub) {
+    var it = div('ostat-item ' + cls);
+    it.appendChild(div('ostat-label', '<i></i>' + label));
+    var v = div('ostat-val'); v.textContent = val; it.appendChild(v);
+    if (sub) it.appendChild(div('ostat-sub', sub));
+    leg.appendChild(it);
+  }
+  item('got', 'ได้รับแล้ว', m.known ? fmt(got) : '…', m.depSum > 0 ? 'มัดจำ ' + escapeHtml(fmt(m.depSum)) : '');
+  if (m.depSum > 0 || m.owed > 0) {
+    var sub = !m.known ? '' : m.owed <= 0 ? 'เก็บครบแล้ว' :
+      'ยังไม่ออกบิล ' + escapeHtml(fmt(m.owed - m.owedBilled)) + (m.owedBilled > 0 ? ' · รอโอน ' + escapeHtml(fmt(m.owedBilled)) : '');
+    item('owe', 'ยังไม่เก็บ', m.known ? fmt(m.owed) : '…', sub);
+  }
+  box.appendChild(leg);
+  return box;
+}
+
+// Paid shipping bills, for what deposits still owe; fetched again each time orders load
+var _paidBills = null, _paidBillsLoading = false;
+function loadPaidBills() {
+  if (_paidBills || _paidBillsLoading) return;
+  _paidBillsLoading = true;
+  apiCall('adminGetPaidBillIds').then(function(r) {
+    _paidBillsLoading = false;
+    var m = {};
+    if (r.status === 'Success') (r.ids || []).forEach(function(id) { m[id] = true; });
+    _paidBills = m;
+    if (currentPanel === 'orders' && _ordLast && document.body.contains(_ordLast.holder)) renderOrdersTable(_ordLast.orders, _ordLast.holder, _ordLast.isAllView);
+  });
+}
+
 function renderOrdersTable(orders, holder, isAllView) {
   holder.innerHTML = ''; _ordSearch = null;
   if (!orders || !orders.length) { holder.appendChild(div('state-empty', '&#x1F4ED; ยังไม่มีคำสั่งซื้อค่ะ')); return; }
@@ -2547,29 +2633,32 @@ function renderOrdersTable(orders, holder, isAllView) {
   orders = ordersInRange(allOrders);
   if (!orders.length) { holder.appendChild(div('state-empty', 'ไม่มีคำสั่งซื้อในช่วงวันที่นี้')); return; }
 
-  var totalRev = 0, uCust = {}, totalItems = 0, depSum = 0, depOwed = 0;
+  loadPaidBills();
+  var totalRev = 0, uCust = {}, totalItems = 0, depSum = 0, depRest = 0, depOwed = 0, owedBilled = 0;
   for (var i = 0; i < orders.length; i++) {
-    totalRev += Number(orders[i].total) || 0;
-    if (orders[i].payType === 'Deposit') { // deposits taken, and what is still to come on them
-      depSum += Number(orders[i].total) || 0;
-      var dFull = Number(orders[i].totalFull) || (Number(orders[i].fullPrice) || 0) * (Number(orders[i].qty) || 0);
-      if (dFull > Number(orders[i].total)) depOwed += dFull - Number(orders[i].total);
+    var oi = orders[i];
+    if (oi.status !== 'ยกเลิก') { // cancelled orders aren't money in or owed
+      totalRev += Number(oi.total) || 0;
+      if (oi.payType === 'Deposit') { // deposits taken, and what is still to come on them
+        depSum += Number(oi.total) || 0;
+        var dFull = Number(oi.totalFull) || (Number(oi.fullPrice) || 0) * (Number(oi.qty) || 0);
+        var rest = dFull > Number(oi.total) ? dFull - Number(oi.total) : 0;
+        depRest += rest;
+        // The rest is collected with the shipping bill: paid bill or already shipped = not owed
+        if (!oi.shippedAt && !(oi.deliveryId && _paidBills && _paidBills[oi.deliveryId])) {
+          depOwed += rest;
+          if (oi.deliveryId) owedBilled += rest; // on a bill sent to the customer, waiting for the transfer
+        }
+      }
     }
     uCust[orders[i].customer] = true;
     if (orders[i].payType !== 'Gift') totalItems += Number(orders[i].qty) || 0; // gifts aren't sold pieces
   }
 
-  var statRow = div('stat-row');
-  statRow.appendChild(makeStat('คำสั่งซื้อ', orders.length, 'primary'));
-  statRow.appendChild(makeStat('ลูกค้า', Object.keys(uCust).length, ''));
-  statRow.appendChild(makeStat('ชิ้น', totalItems, ''));
-  // Green total = the whole order value: what was paid + what deposits still owe
-  statRow.appendChild(makeStat('ยอดรวม', fmt(totalRev + depOwed), 'success'));
-  if (depSum > 0) {
-    statRow.appendChild(makeStat('ยอดรวม (มัดจำ)', fmt(depSum), ''));
-    statRow.appendChild(makeStat('ส่วนที่เหลือ (ยังไม่เก็บ)', fmt(depOwed), ''));
-  }
-  holder.appendChild(statRow);
+  holder.appendChild(orderMoneyCard({
+    orders: orders.length, customers: Object.keys(uCust).length, pieces: totalItems,
+    total: totalRev + depRest, owed: depOwed, owedBilled: owedBilled, depSum: depSum, known: !!_paidBills
+  }));
 
   var card = div('section-card');
   var hdr = div('section-card-header');
@@ -7918,8 +8007,6 @@ var _stockSelected = {};    // parent rowIndex → true
 var _stockQtyMap = {};      // single product rowIndex → qty to import
 var _stockVariantQty = {};  // variant product rowIndex → { childRowIndex: qty } (unlimited variant: 1 = included)
 var _whTarget = '';         // order list the import goes into
-var _whDelMode = false;     // "เลือกลบ" mode: taps pick products to delete instead of import
-var _stockDelSelected = {}; // parent rowIndex → true (delete mode)
 var _whVisibleRows = [];    // rowIndexes currently shown (after search) — what "เลือกทั้งหมด" picks
 
 // What happened to the photos of deleted stock items, for the toast
@@ -7930,28 +8017,71 @@ function photoNote(p) {
 }
 
 function renderStockPanel() {
-  _whDelMode = false; _stockDelSelected = {};
   renderStockTopbar();
   el('content').innerHTML = ''; el('content').appendChild(makeSpinner());
   loadStock(renderStockContent);
 }
 
 function renderStockTopbar() {
-  setTopbar('คลังสินค้า', _whDelMode ? 'แตะสินค้าที่จะลบ หรือกด "เลือกทั้งหมด"' : 'เลือกรายการปลายทาง แล้วเลือกสินค้าที่จะนำเข้า');
+  setTopbar('คลังสินค้า', 'เลือกรายการปลายทาง แล้วเลือกสินค้าที่จะนำเข้า');
   el('topbarActions').innerHTML = '';
-  if (_whDelMode) {
-    el('topbarActions').appendChild(makeBtn('btn btn-ghost btn-sm', '&#x2715; ยกเลิกการลบ', function() { whSetDelMode(false); }));
-    return;
-  }
-  el('topbarActions').appendChild(makeBtn('btn btn-primary btn-sm', '&#x2B; เพิ่มสินค้า', openCreateStockModal));
-  el('topbarActions').appendChild(makeBtn('btn btn-ghost btn-sm', '&#x1F4CB; เพิ่มหลาย', openBulkStockModal));
-  el('topbarActions').appendChild(makeBtn('btn btn-ghost btn-sm', '&#x1F5D1; เลือกลบ', function() { whSetDelMode(true); }));
-  var refBtn = makeBtn('btn btn-ghost btn-sm', '&#x21BB;', function() { loadStock(renderStockContent); });
-  refBtn.title = 'รีเฟรช'; refBtn.setAttribute('aria-label', 'รีเฟรช');
-  el('topbarActions').appendChild(refBtn);
-  var sweep = makeBtn('btn btn-ghost btn-sm', '&#x1F9F9;', openPhotoSweep);
-  sweep.title = 'ล้างรูปบน Cloudinary ที่ไม่ได้ใช้แล้ว'; sweep.setAttribute('aria-label', sweep.title);
-  el('topbarActions').appendChild(sweep);
+  // เพิ่ม · เพิ่มหลาย · รีเฟรช · ล้างรูป ······ เลือกทั้งหมด · นำเข้า · เลือกลบ
+  var bar = el('topbarActions');
+  bar.appendChild(tbBtn('btn btn-primary btn-sm', '&#x2B;', 'เพิ่มสินค้า', 4, openCreateStockModal));
+  bar.appendChild(tbBtn('btn btn-ghost btn-sm', '&#x1F4CB;', 'เพิ่มหลาย', 1, openBulkStockModal));
+  var refBtn = makeBtn('btn btn-ghost btn-sm tb-btn tb-icon', '&#x21BB;', function() { loadStock(renderStockContent); });
+  refBtn.type = 'button'; refBtn.title = 'รีเฟรช'; refBtn.setAttribute('aria-label', 'รีเฟรช');
+  bar.appendChild(refBtn);
+  var sweep = makeBtn('btn btn-ghost btn-sm tb-btn tb-icon', '&#x1F9F9;', openPhotoSweep);
+  sweep.type = 'button'; sweep.title = 'ล้างรูปบน Cloudinary ที่ไม่ได้ใช้แล้ว'; sweep.setAttribute('aria-label', sweep.title);
+  bar.appendChild(sweep);
+  bar.appendChild(div('tb-spacer'));
+  var all = tbBtn('btn btn-ghost btn-sm', '&#x2611;', 'เลือกทั้งหมด', 3, whSelectAllImport);
+  all.id = 'whImpAllBtn'; bar.appendChild(all);
+  var go = tbBtn('btn btn-primary btn-sm', '&#x1F4E5;', 'นำเข้า', 5, function() { pushSelectedToShop(_whTarget); });
+  go.id = 'stockPushBtn'; go.disabled = true; bar.appendChild(go);
+  var del = tbBtn('btn btn-ghost btn-sm wh-del-btn', '&#x1F5D1;', 'ลบ', 2, whDeleteSelected);
+  del.id = 'whDelSelBtn'; del.disabled = true; bar.appendChild(del);
+}
+
+// เลือกทั้งหมด: every shown item that still has stock, at the same amounts a tap would pick;
+// pressed again when everything is picked, it clears the picks
+function whShownItems() {
+  return stockCache.filter(function(p) { return _whVisibleRows.indexOf(String(p.rowIndex)) !== -1; });
+}
+function whUnpick(p) { delete _stockSelected[p.rowIndex]; delete _stockQtyMap[p.rowIndex]; delete _stockVariantQty[p.rowIndex]; }
+// Sold-out items can be ticked (to delete them) but have nothing to import
+function whImportable(p) {
+  if (!_stockSelected[p.rowIndex] || whSoldOut(p)) return false;
+  return !(p.children && p.children.length) || Object.keys(_stockVariantQty[p.rowIndex] || {}).length > 0;
+}
+function whPicked() { return stockCache.filter(function(p) { return _stockSelected[p.rowIndex]; }); }
+function whSelectAllImport() {
+  var shown = whShownItems();
+  var allOn = shown.length && shown.every(function(p) { return _stockSelected[p.rowIndex]; });
+  if (allOn) { shown.forEach(whUnpick); whRerender(); return; } // picks hidden by the search stay
+  shown.forEach(function(p) {
+    if (_stockSelected[p.rowIndex]) return;
+    _stockSelected[p.rowIndex] = true;
+    if (p.children && p.children.length) {
+      var m = {};
+      p.children.forEach(function(c) {
+        if (!isTrackedStock(c.stock)) m[c.rowIndex] = 1;
+        else if (whFree(c) > 0) m[c.rowIndex] = whFree(c);
+      });
+      _stockVariantQty[p.rowIndex] = m;
+    } else {
+      var st = whStockOf(p);
+      _stockQtyMap[p.rowIndex] = st === null ? 1 : Math.max(1, st);
+    }
+  });
+  whRerender();
+}
+// ลบ: the ticked items, after a confirm
+function whDeleteSelected() {
+  var picked = whPicked();
+  if (!picked.length) { toast('แตะเลือกสินค้าที่จะลบก่อน', 'error'); return; }
+  confirmDeleteSelectedStock(picked);
 }
 
 // Lists the Cloudinary photos nothing in the shop shows any more, then deletes them on request
@@ -7995,12 +8125,6 @@ function openPhotoSweep() {
     el('modalSave').className = 'btn btn-danger';
   });
   function mb(b) { return (b / 1048576).toFixed(1) + ' MB'; }
-}
-
-function whSetDelMode(on) {
-  _whDelMode = !!on; _stockDelSelected = {};
-  renderStockTopbar();
-  renderStockContent();
 }
 
 function loadStock(cb) {
@@ -8050,9 +8174,6 @@ function renderStockContent() {
   Object.keys(_stockSelected).forEach(function(k) {
     if (!stockCache.some(function(p) { return String(p.rowIndex) === k; })) { delete _stockSelected[k]; delete _stockQtyMap[k]; delete _stockVariantQty[k]; }
   });
-  Object.keys(_stockDelSelected).forEach(function(k) {
-    if (!stockCache.some(function(p) { return String(p.rowIndex) === k; })) delete _stockDelSelected[k];
-  });
 
   // ── 1. Destination list first ──
   var lists = getVisibleLists();
@@ -8075,7 +8196,7 @@ function renderStockContent() {
       renderStockCards(el('stockCardGrid'), stockSearchQuery);
     }, 'นำเข้าไปที่', '— เลือกรายการสั่งซื้อ —'));
   })();
-  if (!_whDelMode) wrap.appendChild(tgt);
+  wrap.appendChild(tgt);
 
   // ── Stats: variant stock counts too; unlimited items are counted separately ──
   var total = 0, unlimited = 0;
@@ -8095,64 +8216,47 @@ function renderStockContent() {
   var grid = document.createElement('div'); grid.id = 'stockCardGrid'; grid.className = 'wh-grid';
   wrap.appendChild(grid);
 
-  // ── Search + scan at the top (stays put while scrolling); the bottom bar only
-  // appears once something is selected to import or delete ──
-  var bar = div('wh-bar');
+  // ── Search + scan at the top (stays put while scrolling) ──
   var sRow = div('wh-search wh-search-top');
   var sInp = document.createElement('input'); sInp.type = 'search'; sInp.id = 'whSearch';
   sInp.placeholder = 'ค้นหาชื่อหรือบาร์โค้ด…'; sInp.setAttribute('aria-label', 'ค้นหาสินค้าในคลัง'); sInp.value = stockSearchQuery;
   sInp.oninput = function() { stockSearchQuery = sInp.value.toLowerCase().trim(); renderStockCards(grid, stockSearchQuery); };
   var scan = makeBtn('wh-scan', '&#x1F4F7;'); scan.type = 'button'; scan.title = 'สแกนบาร์โค้ด 1 ชิ้นเพื่อค้นหาและเลือกสินค้า'; scan.setAttribute('aria-label', 'สแกนบาร์โค้ดเพื่อค้นหาสินค้า');
   scan.onclick = whScanOnce;
-  sRow.appendChild(sInp); if (!_whDelMode) sRow.appendChild(scan);
+  sRow.appendChild(sInp); sRow.appendChild(scan);
   wrap.insertBefore(sRow, wrap.firstChild);
-  var act = div('wh-act'); act.id = 'whAct';
-  var cnt = document.createElement('span'); cnt.className = 'wh-count'; cnt.id = 'whCount';
-  if (_whDelMode) {
-    act.classList.add('del');
-    var all = makeBtn('btn btn-ghost btn-sm', 'เลือกทั้งหมด', function() {
-      var allOn = _whVisibleRows.length && _whVisibleRows.every(function(k) { return _stockDelSelected[k]; });
-      _whVisibleRows.forEach(function(k) { if (allOn) delete _stockDelSelected[k]; else _stockDelSelected[k] = true; });
-      whRerender();
-    });
-    all.id = 'whSelAllBtn';
-    var del = makeBtn('btn btn-danger', '&#x1F5D1; ลบ', confirmDeleteSelectedStock);
-    del.id = 'whDelBtn';
-    act.appendChild(cnt); act.appendChild(all); act.appendChild(del);
-    bar.appendChild(act);
-    wrap.appendChild(bar);
-    el('content').appendChild(wrap);
-    renderStockCards(grid, stockSearchQuery);
-    return;
-  }
-  var clr = makeBtn('btn btn-ghost btn-sm', 'ล้าง', function() { _stockSelected = {}; _stockQtyMap = {}; _stockVariantQty = {}; renderStockCards(grid, stockSearchQuery); });
-  var go = makeBtn('btn btn-primary', 'นำเข้า &#x2192;', function() { pushSelectedToShop(_whTarget); });
-  go.id = 'stockPushBtn';
-  act.appendChild(cnt); act.appendChild(clr); act.appendChild(go);
-  bar.appendChild(act);
-  wrap.appendChild(bar);
-
+  // เลือกทั้งหมด, นำเข้า and ลบ live in the top bar
   el('content').appendChild(wrap);
   renderStockCards(grid, stockSearchQuery);
 }
 
 function refreshStockPushBar() {
-  var act = el('whAct'); if (!act) return;
-  if (_whDelMode) {
-    var n = Object.keys(_stockDelSelected).length;
-    var allOn = _whVisibleRows.length && _whVisibleRows.every(function(k) { return _stockDelSelected[k]; });
-    act.classList.add('show');
-    el('whCount').textContent = n ? 'เลือกลบ ' + n + ' รายการ' : 'ยังไม่ได้เลือก';
-    el('whSelAllBtn').textContent = allOn ? 'ไม่เลือกทั้งหมด' : 'เลือกทั้งหมด (' + _whVisibleRows.length + ')';
-    el('whSelAllBtn').disabled = !_whVisibleRows.length;
-    el('whDelBtn').disabled = !n;
-    return;
-  }
-  var rows = Object.keys(_stockSelected).filter(function(k) { return _stockSelected[k]; });
+  var picked = whPicked(), rows = picked.filter(whImportable);
   var pcs = 0;
-  rows.forEach(function(k) { var p = stockCache.find(function(x) { return String(x.rowIndex) === k; }); if (p) pcs += whChosenPieces(p); });
-  act.classList.toggle('show', rows.length > 0);
-  el('whCount').textContent = 'เลือก ' + rows.length + ' รายการ · ' + pcs + ' ชิ้น';
+  rows.forEach(function(p) { pcs += whChosenPieces(p); });
+  var go = el('stockPushBtn'), all = el('whImpAllBtn'), del = el('whDelSelBtn');
+  if (go) {
+    go.disabled = !rows.length;
+    go.querySelector('.tb-lb').textContent = rows.length ? 'นำเข้า (' + rows.length + ')' : 'นำเข้า';
+    go.title = rows.length ? 'นำเข้า ' + rows.length + ' รายการ · ' + pcs + ' ชิ้น' : 'เลือกสินค้าที่จะนำเข้าก่อน';
+    go.setAttribute('aria-label', go.title);
+    if (rows.length) go.setAttribute('data-n', rows.length); else go.removeAttribute('data-n');
+  }
+  if (all) {
+    var shown = whShownItems();
+    var allOn = shown.length && shown.every(function(p) { return _stockSelected[p.rowIndex]; });
+    all.querySelector('.tb-ic').innerHTML = allOn ? '&#x2715;' : '&#x2611;';
+    all.querySelector('.tb-lb').textContent = allOn ? 'ไม่เลือก' : 'เลือกทั้งหมด';
+    all.title = allOn ? 'ไม่เลือก' : 'เลือกทั้งหมด'; all.setAttribute('aria-label', all.title);
+    all.disabled = !shown.length;
+  }
+  if (del) {
+    del.disabled = !picked.length;
+    del.querySelector('.tb-lb').textContent = picked.length ? 'ลบ (' + picked.length + ')' : 'ลบ';
+    del.title = picked.length ? 'ลบ ' + picked.length + ' รายการที่เลือกออกจากคลัง' : 'แตะเลือกสินค้าที่จะลบก่อน';
+    del.setAttribute('aria-label', del.title);
+  }
+  fitTopbar();
 }
 
 // Items with stock first; sold-out ones sink to the bottom
@@ -8175,12 +8279,12 @@ function renderStockCards(container, query) {
 
   filtered.forEach(function(p) {
     var hasKids = !!(p.children && p.children.length);
-    var sel = !!(_whDelMode ? _stockDelSelected : _stockSelected)[p.rowIndex], soldOut = whSoldOut(p), stockNow = whStockOf(p);
-    var card = div('wcard' + (sel ? ' selected' : '') + (soldOut ? ' sold-out' : '') + (_whDelMode ? ' del' : ''));
+    var sel = !!_stockSelected[p.rowIndex], soldOut = whSoldOut(p), stockNow = whStockOf(p);
+    var card = div('wcard' + (sel ? ' selected' : '') + (soldOut ? ' sold-out' : '') + '');
     card.setAttribute('data-row', p.rowIndex);
     card.setAttribute('role', 'button'); card.tabIndex = 0;
     card.setAttribute('aria-pressed', sel ? 'true' : 'false');
-    card.setAttribute('aria-label', _whDelMode ? 'เลือกลบ ' + p.name : (hasKids ? 'เลือกแบบของ ' : 'เลือก ') + p.name);
+    card.setAttribute('aria-label', (hasKids && !soldOut ? 'เลือกแบบของ ' : 'เลือก ') + p.name);
 
     var img = div('wcard-img');
     if (p.image) {
@@ -8206,11 +8310,9 @@ function renderStockCards(container, query) {
     body.appendChild(div('wcard-meta', escapeHtml(meta.join(' · '))));
 
     var foot = div('wcard-foot');
-    if (_whDelMode) {
-      body.appendChild(foot); card.appendChild(body); container.appendChild(card);
-      return;
-    }
-    if (hasKids) {
+    if (soldOut) {
+      foot.appendChild(div('wcard-note', sel ? 'เลือกไว้ · หมด นำเข้าไม่ได้' : ''));
+    } else if (hasKids) {
       var m = _stockVariantQty[p.rowIndex] || {}, nKinds = Object.keys(m).length;
       var pick = makeBtn('wcard-pick' + (sel ? ' on' : ''), sel ? 'เลือก ' + nKinds + ' แบบ · ' + whChosenPieces(p) + ' ชิ้น' : 'เลือกแบบ &#x203A;');
       pick.type = 'button'; pick.setAttribute('data-act', 'pick');
@@ -8233,6 +8335,14 @@ function renderStockCards(container, query) {
     } else {
       foot.appendChild(div('wcard-note', stockNow === null ? (sel ? '∞ นำเข้าแบบไม่จำกัด' : '∞ ไม่จำกัด') : ''));
     }
+    // Order lists this item was imported into (where its จอง comes from)
+    var nLinks = whLinkedLists(p).length;
+    if (nLinks) {
+      var lb = makeBtn('btn-icon wcard-edit wcard-linkbtn', '&#x1F517;<span class="wcard-linkn">' + nLinks + '</span>'); lb.type = 'button';
+      lb.setAttribute('data-act', 'links'); lb.title = 'อยู่ใน ' + nLinks + ' รายการสั่งซื้อ';
+      lb.setAttribute('aria-label', 'ดูรายการสั่งซื้อที่มี ' + p.name + ' (' + nLinks + ')');
+      foot.appendChild(lb);
+    }
     var eb = makeBtn('btn-icon wcard-edit', SVG_EDIT); eb.type = 'button'; eb.setAttribute('data-act', 'edit'); eb.setAttribute('aria-label', 'แก้ไข ' + p.name);
     foot.appendChild(eb);
     body.appendChild(foot);
@@ -8244,12 +8354,9 @@ function renderStockCards(container, query) {
   container.onclick = function(e) {
     var card = e.target.closest('.wcard'); if (!card) return;
     var p = stockCache.find(function(x) { return String(x.rowIndex) === card.getAttribute('data-row'); }); if (!p) return;
-    if (_whDelMode) {
-      if (_stockDelSelected[p.rowIndex]) delete _stockDelSelected[p.rowIndex]; else _stockDelSelected[p.rowIndex] = true;
-      whRerender(); return;
-    }
     var actEl = e.target.closest('[data-act]'), act = actEl && actEl.getAttribute('data-act');
     if (act === 'edit') { openEditStockModal(p); return; }
+    if (act === 'links') { whPickLinkedList(p); return; }
     if (act === 'qty') return;
     if (act === 'inc' || act === 'dec') { whSetQty(p, (_stockQtyMap[p.rowIndex] || 1) + (act === 'inc' ? 1 : -1)); return; }
     whToggle(p);
@@ -8265,6 +8372,36 @@ function renderStockCards(container, query) {
   refreshStockPushBar();
 }
 
+// Jump to an order list's products page
+function whOpenList(id) {
+  var l = allLists.find(function(x) { return x.sheetId === id; }); if (!l) return;
+  selectedSheetId = id; selectedSheetName = l.name; currentProductsSheetId = id; switchPanel('products');
+}
+// Lists an item is in (ones this admin can see), open ones first
+function whLinkedLists(p) {
+  return (p.linkedListIds || []).map(function(id) { return allLists.find(function(x) { return x.sheetId === id; }); })
+    .filter(Boolean).sort(function(a, b) { return (a.status === 'Open' ? 0 : 1) - (b.status === 'Open' ? 0 : 1); });
+}
+// Pop-up of every list the item is in; tap one to open its products
+function whPickLinkedList(p) {
+  var lists = whLinkedLists(p);
+  var body = el('modalBody'); body.innerHTML = '';
+  var sh = whShelfOf(p);
+  body.appendChild(div('slip-meta', 'อยู่ใน ' + lists.length + ' รายการสั่งซื้อ' + (sh.held ? ' · จอง ' + sh.held + ' ชิ้น' : '') + ' · แตะเพื่อเปิด'));
+  var box = div('lp-grid wh-link-grid');
+  lists.forEach(function(l) {
+    var c = makeBtn('lp-card', '', function() { closeModal(); whOpenList(l.sheetId); }); c.type = 'button';
+    var pic = div('lp-pic'); var cov = listCover(l.sheetId);
+    if (cov) { var im = document.createElement('img'); im.src = cdnThumb(cov, 320); im.alt = ''; im.loading = 'lazy'; pic.appendChild(im); }
+    if (l.status !== 'Open') pic.appendChild(div('lp-count wh-link-closed', 'ปิดรับ'));
+    c.appendChild(pic);
+    var nm = div('lp-name'); nm.textContent = l.name; c.appendChild(nm);
+    box.appendChild(c);
+  });
+  body.appendChild(box);
+  openModal('&#x1F517; ' + escapeHtml(p.name), '', null);
+}
+
 function whRerender() { renderStockCards(el('stockCardGrid'), stockSearchQuery); }
 
 function whSetQty(p, v) {
@@ -8276,9 +8413,13 @@ function whSetQty(p, v) {
 }
 
 // Tap a card: singles toggle (default = everything in stock); variants open the picker
+// Sold-out items just tick (for ลบ): there is nothing to import from them
 function whToggle(p) {
+  if (whSoldOut(p)) {
+    if (_stockSelected[p.rowIndex]) whUnpick(p); else _stockSelected[p.rowIndex] = true;
+    whRerender(); return;
+  }
   if (p.children && p.children.length) { openVariantPicker(p); return; }
-  if (whSoldOut(p)) { toast('สินค้าหมด — เพิ่มสต็อกก่อนนำเข้า', 'error'); return; }
   if (_stockSelected[p.rowIndex]) { delete _stockSelected[p.rowIndex]; delete _stockQtyMap[p.rowIndex]; }
   else { _stockSelected[p.rowIndex] = true; var s = whStockOf(p); _stockQtyMap[p.rowIndex] = s === null ? 1 : Math.max(1, s); }
   whRerender();
@@ -8419,19 +8560,21 @@ function pushSelectedToShop(targetSheetId) {
   var items = [];
   Object.keys(_stockSelected).forEach(function(k) {
     if (!_stockSelected[k]) return;
-    var p = stockCache.find(function(x) { return String(x.rowIndex) === k; }); if (!p) return;
+    var p = stockCache.find(function(x) { return String(x.rowIndex) === k; }); if (!p || !whImportable(p)) return;
     if (p.children && p.children.length) items.push({ parentRowIndex: p.rowIndex, childQty: _stockVariantQty[p.rowIndex] || {} });
     else items.push({ parentRowIndex: p.rowIndex, qty: _stockQtyMap[p.rowIndex] || 1 });
   });
-  if (!items.length) { toast('กรุณาเลือกสินค้าอย่างน้อย 1 รายการ', 'error'); return; }
+  if (!items.length) { toast('กรุณาเลือกสินค้าที่ยังมีของอย่างน้อย 1 รายการ', 'error'); return; }
   var listName = (getVisibleLists().find(function(l) { return l.sheetId === targetSheetId; }) || {}).name || '';
-  var btn = el('stockPushBtn'); if (btn) { btn.disabled = true; btn.textContent = 'กำลังนำเข้า...'; }
-  function done() { if (btn) { btn.disabled = false; btn.innerHTML = 'นำเข้า &#x2192;'; } }
+  var btn = el('stockPushBtn'), lb = btn && btn.querySelector('.tb-lb');
+  if (btn) { btn.disabled = true; lb.textContent = 'กำลังนำเข้า...'; btn.classList.remove('tb-icon'); }
+  function done() { if (btn) refreshStockPushBar(); }
   google.script.run.withSuccessHandler(function(r) {
     done();
     var res; try { res = JSON.parse(r); } catch (e) { toast('เกิดข้อผิดพลาด', 'error'); return; }
     if (res.status !== 'Success') { toast(res.message || 'เกิดข้อผิดพลาด', 'error'); return; }
-    _stockSelected = {}; _stockQtyMap = {}; _stockVariantQty = {};
+    // Imported picks clear; sold-out ones ticked for ลบ stay
+    stockCache.filter(whImportable).forEach(whUnpick);
     var msg = 'นำเข้า ' + listName + ' แล้ว ' + res.pushed + ' รายการ' + (res.merged ? ' (เพิ่มสต็อกของเดิม ' + res.merged + ')' : '');
     toast(msg, 'success', { label: 'ดูรายการ →', onClick: function() {
       selectedSheetId = targetSheetId; selectedSheetName = listName; currentProductsSheetId = targetSheetId; switchPanel('products');
@@ -9758,22 +9901,23 @@ function openBulkStockModal(prefill) {
 
 function appendLinkedProductSyncOption(container, inputId, linkedListCount) {
   var count = Number(linkedListCount) || 0;
-  var wrap = document.createElement('label');
+  var wrap = document.createElement('div');
   wrap.className = 'sf-full';
-  wrap.style.cssText = 'display:flex;align-items:flex-start;gap:9px;padding:11px 13px;background:var(--primary-light);border:1.5px solid var(--primary);border-radius:10px;cursor:' + (count ? 'pointer' : 'default') + ';';
+  wrap.style.cssText = 'display:flex;align-items:flex-start;gap:9px;padding:11px 13px;background:var(--primary-light);border:1.5px solid var(--primary);border-radius:10px;';
 
+  // Always on: catalog edits follow to the imported copies (quantities stay per list)
   var checkbox = document.createElement('input');
   checkbox.type = 'checkbox'; checkbox.id = inputId;
-  checkbox.disabled = count < 1;
-  checkbox.style.cssText = 'margin-top:2px;accent-color:var(--primary);cursor:' + (count ? 'pointer' : 'not-allowed') + ';';
+  checkbox.checked = count > 0; checkbox.hidden = true;
+  wrap.appendChild(document.createTextNode(count ? '🔗' : 'ℹ️'));
 
   var textWrap = document.createElement('span');
   var title = document.createElement('strong');
-  title.textContent = 'อัปเดตสินค้าที่นำเข้ารายการแล้วด้วย (' + count + ' รายการ)';
+  title.textContent = count ? 'อัปเดตสินค้าใน ' + count + ' รายการสั่งซื้อให้อัตโนมัติ' : 'ยังไม่ได้นำเข้ารายการไหน';
   var note = document.createElement('span');
   note.style.cssText = 'display:block;margin-top:3px;font-size:0.75rem;color:var(--text-2);line-height:1.45;';
   note.textContent = count
-    ? 'อัปเดตชื่อ ราคา รูปภาพ สถานะ และตัวเลือก โดยไม่เปลี่ยนจำนวนคงเหลือของแต่ละรายการ'
+    ? 'ชื่อ ราคา รูปภาพ สถานะ และตัวเลือก จะเปลี่ยนตามคลัง — จำนวนคงเหลือของแต่ละรายการไม่เปลี่ยน'
     : 'ยังไม่มีสินค้าที่เชื่อมกับคลังนี้ รายการเก่าที่มีบาร์โค้ดตรงกันจะเชื่อมหลังรัน schema.sql ล่าสุด';
   textWrap.appendChild(title); textWrap.appendChild(note);
   wrap.appendChild(checkbox); wrap.appendChild(textWrap); container.appendChild(wrap);
@@ -10032,10 +10176,9 @@ function confirmDeleteStockProduct(prod) {
   el('modal').classList.add('open');
 }
 
-function confirmDeleteSelectedStock() {
-  var rows = Object.keys(_stockDelSelected);
-  var picked = stockCache.filter(function(p) { return _stockDelSelected[p.rowIndex]; });
-  if (!picked.length) return;
+function confirmDeleteSelectedStock(picked) {
+  if (!picked || !picked.length) return;
+  var rows = picked.map(function(p) { return String(p.rowIndex); });
   var kids = picked.reduce(function(s, p) { return s + (p.children ? p.children.length : 0); }, 0);
   var isAll = picked.length === stockCache.length;
   el('modalBody').innerHTML = '';
@@ -10054,7 +10197,7 @@ function confirmDeleteSelectedStock() {
         var res = JSON.parse(r);
         if (res.status === 'Success') {
           closeModal(); toast('ลบสินค้าแล้ว ' + (res.deleted || 0) + ' รายการ' + photoNote(res.photos), 'success');
-          _whDelMode = false; _stockDelSelected = {}; renderStockTopbar();
+          picked.forEach(whUnpick);
           loadStock(renderStockContent);
         } else { btn.textContent = 'ลบ'; toast(res.message || 'เกิดข้อผิดพลาด', 'error'); loadStock(renderStockContent); }
       } catch(e) { btn.textContent = 'ลบ'; toast('เกิดข้อผิดพลาด', 'error'); }

@@ -1476,6 +1476,22 @@
       } catch (e) { return e.__json || err(e.message || e); }
     },
 
+    // Ids of bills already paid: a slip sent for the bill, or marked paid by the shop
+    adminGetPaidBillIds: async function () {
+      try {
+        requireSb(); await requireAdmin();
+        var res = await Promise.all([
+          sb.from('payments').select('delivery_id').not('delivery_id', 'is', null).range(0, 9999),
+          sb.from('deliveries').select('id').not('paid_mark_at', 'is', null).range(0, 9999)
+        ]);
+        var ids = {};
+        (res[0].data || []).forEach(function (p) { if (p.delivery_id) ids[p.delivery_id] = true; });
+        (res[1].data || []).forEach(function (d) { ids[d.id] = true; });
+        // Before the bill migrations: no bill is paid, so nothing is skipped
+        return ok({ ids: Object.keys(ids) });
+      } catch (e) { return e.__json || err(e.message || e); }
+    },
+
     // ── Delivery bills: arrived items grouped for one delivery fee ──
     adminGetDeliveries: async function () {
       try {

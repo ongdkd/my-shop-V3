@@ -35,7 +35,7 @@ assert.ok(api.includes('fetchStockBarcodeMatches(requestedCodes)'), 'warehouse c
 assert.ok(admin.includes('function openCreateStockForm(prefillBarcode, defaults, restore)'), 'new warehouse products must receive the checked barcode');
 assert.ok(admin.includes('function captureDraft()'), 'single/options form switching must preserve draft values');
 assert.ok(admin.includes('function openMatchedStockEditor(item, refreshed)'), 'existing warehouse barcodes must open their edit form');
-assert.ok(admin.includes("var bar = div('wh-bar')") && admin.includes("sInp.id = 'whSearch'"), 'warehouse search must live in the sticky bottom bar');
+assert.ok(admin.includes("var sRow = div('wh-search wh-search-top')") && admin.includes("sInp.id = 'whSearch'"), 'warehouse search must stay at the top of the stock page');
 assert.ok(api.includes('stockItemId: c.id'), 'option barcode matches must retain a stable edit target');
 assert.ok(admin.includes("var canRename = !String(item.sourceSpreadsheetId || '').trim()"), 'web-created order lists must expose name editing');
 assert.ok(api.includes('changes.name = nextName'), 'order-list updates must persist renamed web-created lists');
