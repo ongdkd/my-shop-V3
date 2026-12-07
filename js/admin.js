@@ -2322,29 +2322,18 @@ function renderOrdersPanel() {
   var ctlSlot = document.createElement('div'); wrap.appendChild(ctlSlot);
   renderOrdersControls(ctlSlot);
 
-  var pickerCard = div('section-card');
-  pickerCard.appendChild(div('section-card-header', '<div class="section-card-title">&#x1F4CB; เลือกรายการสั่งซื้อ</div>'));
-  
-  var btnRow = document.createElement('div'); 
-  btnRow.className = 'slider-wrap'; 
-  
-  var btnAll = makeBtn(selectedSheetId === 'ALL' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm', '&#x1F310; ทุกรายการ (รวม)', function() { 
-    selectedSheetId = 'ALL'; selectedSheetName = 'รวมทุกรายการ'; 
-    setTopbar('คำสั่งซื้อ', 'จาก: ทุกรายการ'); renderOrdersPanel(); 
-  });
-  btnAll.setAttribute('data-keep', '');
-  btnRow.appendChild(btnAll);
-
-  // Use visibleLists instead of allLists
-  for (var i = 0; i < visibleLists.length; i++) {
-    var it = visibleLists[i];
-    var btn = makeBtn(it.sheetId === selectedSheetId ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm', it.name, (function(item) {
-      return function() { selectedSheetId = item.sheetId; selectedSheetName = item.name; setTopbar('คำสั่งซื้อ', 'จาก: ' + item.name); renderOrdersPanel(); };
-    })(it));
-    btnRow.appendChild(btn);
-  }
-  pickerCard.appendChild(btnRow); wrap.appendChild(pickerCard);
-  addListFind(pickerCard, btnRow);
+  // List picker: a button that opens a search box and the lists as cards
+  var pickerCard = div('section-card list-pick-card');
+  var pickHead = div('section-card-header');
+  pickHead.appendChild(div('section-card-title', '&#x1F4CB; เลือกรายการสั่งซื้อ'));
+  pickHead.appendChild(listPicker([{ id: '', name: '🌐 ทุกรายการ (รวม)' }].concat(visibleLists.map(function(l) {
+    return { id: l.sheetId, name: l.name + (l.status === 'Open' ? '' : ' (ปิดรับ)') };
+  })), selectedSheetId === 'ALL' ? '' : selectedSheetId, function(id) {
+    if (!id) { selectedSheetId = 'ALL'; selectedSheetName = 'รวมทุกรายการ'; }
+    else { selectedSheetId = id; selectedSheetName = (visibleLists.filter(function(l) { return l.sheetId === id; })[0] || {}).name || ''; }
+    setTopbar('คำสั่งซื้อ', 'จาก: ' + (id ? selectedSheetName : 'ทุกรายการ')); renderOrdersPanel();
+  }));
+  pickerCard.appendChild(pickHead); wrap.appendChild(pickerCard);
 
   var tableHolder = document.createElement('div'); tableHolder.id = 'ordersTable';
   if (!selectedSheetId) tableHolder.appendChild(div('state-empty', '&#x1F4CC; เลือกรายการด้านบนเพื่อดูคำสั่งซื้อ'));
@@ -2392,45 +2381,6 @@ function loadOrders(sheetId) {
   }).adminGetOrders(sheetId);
 }
 
-// List picker search: with many lists open the chips run far off to the side,
-// so typing part of a name hides the chips that don't match. The term is kept
-// across re-renders (picking a list redraws the panel). Also scrolls the chosen
-// chip into view.
-var _listFindTerm = '';
-function addListFind(pickerCard, btnRow) {
-  var chips = btnRow.querySelectorAll('button');
-  chips.forEach(function(b) { b.setAttribute('data-name', b.textContent.toLowerCase()); });
-  if (chips.length > 6) {
-    var findWrap = div('list-find');
-    var findRow = div('search-row'); findRow.innerHTML = SVG_SEARCH;
-    var findInp = document.createElement('input');
-    findInp.type = 'search';
-    findInp.placeholder = 'ค้นหารายการสั่งซื้อ (' + chips.length + ' รายการ)';
-    findInp.value = _listFindTerm;
-    var findNone = div('list-find-none', 'ไม่พบรายการที่ค้นหา');
-    var applyFind = function() {
-      var t = findInp.value.toLowerCase().trim(), n = 0;
-      _listFindTerm = findInp.value;
-      chips.forEach(function(b) {
-        // "ทุกรายการ (รวม)" always stays
-        var on = !t || b.hasAttribute('data-keep') || b.getAttribute('data-name').indexOf(t) !== -1;
-        b.style.display = on ? '' : 'none'; if (on && !b.hasAttribute('data-keep')) n++;
-      });
-      findNone.style.display = n ? 'none' : '';
-    };
-    findInp.oninput = function() { applyFind(); btnRow.scrollLeft = 0; };
-    findRow.appendChild(findInp); findWrap.appendChild(findRow);
-    btnRow.parentNode.insertBefore(findNone, btnRow.nextSibling);
-    // Sits on the heading row, right of "เลือกรายการสั่งซื้อ"
-    var head = pickerCard.querySelector('.section-card-header');
-    if (head) head.appendChild(findWrap); else pickerCard.insertBefore(findWrap, btnRow);
-    applyFind();
-  }
-  setTimeout(function() {
-    var on = btnRow.querySelector('.btn-primary:not([data-keep])');
-    if (on && on.offsetLeft + on.offsetWidth > btnRow.scrollLeft + btnRow.clientWidth) btnRow.scrollLeft = on.offsetLeft - btnRow.offsetLeft - 8;
-  }, 0);
-}
 // ── Orders: date range + view (order cards / per-item sales summary) ──
 var _ordRange = { preset: 'all', from: '', to: '' };
 var _ordView = 'orders'; // 'orders' | 'items'
@@ -2811,7 +2761,7 @@ function renderOrdersTable(orders, holder, isAllView) {
       head.appendChild(gSel);
     }
     var who = div('ocard-who');
-    var nm = document.createElement('span'); nm.className = 'ocard-name'; nm.textContent = o0.customer || '—'; who.appendChild(nm);
+    var nm = document.createElement('span'); nm.className = 'ocard-name'; nm.textContent = o0.customer || '—'; who.appendChild(nameRow(nm, o0.customer));
     var sub = div('ocard-sub');
     if (isAllView && o0.shopName) { var shop = document.createElement('span'); shop.className = 'ocard-shop'; shop.textContent = o0.shopName; sub.appendChild(shop); }
     if (o0.remark) {
@@ -2893,6 +2843,7 @@ function renderOrdersTable(orders, holder, isAllView) {
       items.appendChild(it);
     });
     gc.appendChild(items);
+    var nt = noteLine(g.items); if (nt) gc.appendChild(nt);
     if (o0.remark !== 'POS') {
       dragSource(gc, function() { return { move: g.items, from: g }; });
       dropZone(gc, function(d) { if (d.move && d.from !== g) moveItems(d.move, g); });
@@ -2966,7 +2917,7 @@ function renderOrdersTable(orders, holder, isAllView) {
       if (o.payType === 'Deposit' && Number(o.totalFull) > Number(o.total)) owed += Number(o.totalFull) - Number(o.total);
     }); });
     var head = div('ogroup-head');
-    var nm = document.createElement('span'); nm.className = 'ogroup-name'; nm.textContent = o0.customer || '—'; head.appendChild(nm);
+    var nm = document.createElement('span'); nm.className = 'ogroup-name'; nm.textContent = o0.customer || '—'; head.appendChild(nameRow(nm, o0.customer));
     var info = document.createElement('span'); info.className = 'ogroup-info';
     info.textContent = b.length + ' ออเดอร์' + (isAllView && o0.shopName ? ' · ' + o0.shopName : '') + ' · ' + (dep ? 'มัดจำ ' : 'รวม ') + baht(total);
     head.appendChild(info);
@@ -3019,7 +2970,7 @@ function renderOrdersTable(orders, holder, isAllView) {
     var stBtn = makeBtn('btn btn-primary btn-sm obar-toggle', '', function() {
       var items = [].map.call(list.querySelectorAll('.order-sel:checked'), function(cb) { return cb._order; }).filter(Boolean);
       if (!items.length) { toast('ยังไม่ได้เลือกคำสั่งซื้อ', 'error'); return; }
-      openStatusModal(items, { noPick: true });
+      openStatusModal(items, { bulk: true });
     });
     stBtn.type = 'button';
     acts.appendChild(allBtn); acts.appendChild(stBtn); acts.appendChild(delSelBtn);
@@ -3078,6 +3029,10 @@ function renderOrdersTable(orders, holder, isAllView) {
       });
       // เลือกทั้งหมด · tags · อัปเดตสถานะ · ลบ
       acts.insertBefore(tagRow, stBtn);
+      // Mouse wheel scrolls the chips sideways (their scrollbar is hidden to keep the row level)
+      tagRow.addEventListener('wheel', function(ev) {
+        if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX) && tagRow.scrollWidth > tagRow.clientWidth) { tagRow.scrollLeft += ev.deltaY; ev.preventDefault(); }
+      }, { passive: false });
     }
     var baseRefresh = refreshDelBtn;
     refreshDelBtn = function() {
@@ -3097,6 +3052,167 @@ function renderOrdersTable(orders, holder, isAllView) {
       refreshDelBtn();
     });
   }
+}
+
+// A customer name with a small copy button after it (paste into chat / shipping)
+var SVG_COPY = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+function nameRow(nameEl, name) {
+  var row = document.createElement('span'); row.className = 'oname-row';
+  row.appendChild(nameEl);
+  name = String(name || '').trim();
+  if (!name) return row;
+  var b = document.createElement('button'); b.type = 'button'; b.className = 'oname-copy';
+  b.title = 'คัดลอกชื่อ'; b.setAttribute('aria-label', 'คัดลอกชื่อ ' + name); b.innerHTML = SVG_COPY;
+  b.onclick = function(e) {
+    e.preventDefault(); e.stopPropagation(); // not a tap on the card
+    // Fallback for browsers without the clipboard API: copy from a hidden textarea
+    var legacy = function() {
+      var ta = document.createElement('textarea'); ta.value = name; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0;'; document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (er) {}
+      ta.remove(); return ok ? Promise.resolve() : Promise.reject();
+    };
+    (navigator.clipboard ? navigator.clipboard.writeText(name).catch(legacy) : legacy()).then(function() {
+      b.classList.add('done'); b.innerHTML = '&#x2713;';
+      setTimeout(function() { b.classList.remove('done'); b.innerHTML = SVG_COPY; }, 1200);
+      toast('คัดลอกชื่อแล้ว: ' + name, 'success');
+    }, function() { toast('คัดลอกไม่ได้ เลือกข้อความแล้วคัดลอกเองนะคะ', 'error'); });
+  };
+  row.appendChild(b);
+  return row;
+}
+
+// Order-list picker for long lists: a button that opens a panel with a search
+// box and the lists as cards (with a count each), instead of a plain <select>.
+// items: [{ id, name, count }] — id '' is "all". onChange(id) after a pick.
+function listCover(id) {
+  for (var i = 0; i < allLists.length; i++) if (allLists[i].sheetId === id) return allLists[i].cover || allLists[i].image || '';
+  return '';
+}
+function listPicker(items, value, onChange, label, placeholder) {
+  var wrap = div('lp');
+  // placeholder: shown while nothing is picked (no "all" choice, e.g. import target)
+  var cur = items.filter(function(x) { return x.id === value; })[0] || (placeholder ? null : items[0]);
+  var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'lp-btn';
+  btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-label', label || 'รายการสั่งซื้อ');
+  var bt = document.createElement('span'); bt.className = 'lp-btn-text' + (cur ? '' : ' lp-placeholder'); bt.textContent = cur ? cur.name : (placeholder || ''); btn.appendChild(bt);
+  btn.appendChild(div('lp-caret', '&#x25BE;'));
+  wrap.appendChild(btn);
+  var panel = div('lp-panel'); panel.hidden = true;
+  var sr = div('search-row'); sr.innerHTML = SVG_SEARCH;
+  var inp = document.createElement('input'); inp.type = 'search'; inp.placeholder = 'ค้นหารายการสั่งซื้อ (' + items.filter(function(x) { return x.id !== ''; }).length + ' รายการ)';
+  sr.appendChild(inp); panel.appendChild(sr);
+  var grid = div('lp-grid'); panel.appendChild(grid);
+  var none = div('lp-none', 'ไม่พบรายการที่ค้นหา'); none.hidden = true; panel.appendChild(none);
+  var cards = items.map(function(x) {
+    var c = document.createElement('button'); c.type = 'button';
+    c.className = 'lp-card' + (x.id === '' ? ' lp-all' : '') + (cur && x.id === cur.id ? ' on' : '');
+    // Lists get their cover like the shop's cards; "all" stays a plain bar
+    if (x.id !== '') {
+      var pic = div('lp-pic');
+      var cover = listCover(x.id);
+      if (cover) { var im = document.createElement('img'); im.src = cover; im.alt = ''; im.loading = 'lazy'; im.onerror = function() { im.remove(); }; pic.appendChild(im); }
+      c.appendChild(pic);
+      if (x.count !== undefined) { var bn = document.createElement('span'); bn.className = 'lp-count'; bn.textContent = x.count; pic.appendChild(bn); }
+    }
+    var nm = document.createElement('span'); nm.className = 'lp-name'; nm.textContent = x.name; c.appendChild(nm);
+    if (x.id === '' && x.count !== undefined) { var n = document.createElement('span'); n.className = 'lp-count'; n.textContent = x.count; c.appendChild(n); }
+    c.onclick = function() { close(); if (x.id !== (cur && cur.id)) onChange(x.id); };
+    c._find = String(x.name || '').toLowerCase(); c._all = x.id === '';
+    grid.appendChild(c); return c;
+  });
+  function filter() {
+    var t = inp.value.toLowerCase().trim(), n = 0;
+    cards.forEach(function(c) { var on = !t || c._all || c._find.indexOf(t) !== -1; c.hidden = !on; if (on && !c._all) n++; });
+    none.hidden = !!n || !t;
+  }
+  inp.oninput = filter;
+  inp.onkeydown = function(e) {
+    if (e.key === 'Enter') { var first = cards.filter(function(c) { return !c.hidden && !c._all; })[0]; if (first) first.click(); }
+    if (e.key === 'Escape') { close(); btn.focus(); }
+  };
+  wrap.appendChild(panel);
+  function outside(e) { if (!wrap.contains(e.target)) close(); }
+  function open() {
+    panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); wrap.classList.add('open');
+    // Open toward the side with room: a picker near the right edge lines its panel up
+    // with its own right side, so the panel never runs off the page (which made the
+    // whole page slide sideways)
+    panel.style.left = ''; panel.style.right = '';
+    var r = wrap.getBoundingClientRect(), pw = panel.offsetWidth, vw = document.documentElement.clientWidth;
+    if (r.left + pw > vw - 12) {
+      if (r.right - pw >= 12) { panel.style.left = 'auto'; panel.style.right = '0'; }
+      else { panel.style.left = (12 - r.left) + 'px'; panel.style.right = 'auto'; } // as far left as fits
+    }
+    inp.value = ''; filter(); setTimeout(function() { inp.focus(); }, 0);
+    document.addEventListener('pointerdown', outside, true);
+  }
+  function close() {
+    panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); wrap.classList.remove('open');
+    document.removeEventListener('pointerdown', outside, true);
+  }
+  btn.onclick = function() { panel.hidden ? open() : close(); };
+  panel.addEventListener('keydown', function(e) { if (e.key === 'Escape') { close(); btn.focus(); } });
+  return wrap;
+}
+
+// Admin's own note on a checkout / bill: the first one its rows carry
+function noteOf(items) { for (var i = 0; i < items.length; i++) if (items[i].adminNote) return items[i].adminNote; return ''; }
+function noteLine(items) {
+  var t = noteOf(items); if (!t) return null;
+  var n = div('admin-note'); n.textContent = '📝 ' + t; n.title = 'โน้ตของแอดมิน (ลูกค้าไม่เห็น)'; return n;
+}
+// Edit a sent parcel or finished checkout: tracking number + courier (when
+// something in it has shipped) and admin's own note. bill: the delivery bill
+// that carries the number (iShip), if any. after(): redraw.
+function openShipEdit(items, bill, after) {
+  var shipped = items.filter(function(o) { return o.shippedAt; });
+  var curTrk = (bill && bill.tracking) || (shipped[0] && shipped[0].tracking) || '';
+  var curCourier = (bill && bill.tracking && bill.courier) || (shipped[0] && shipped[0].courier) || '';
+  el('modalBody').innerHTML = '';
+  var tf = null, inp = null, cs = null;
+  if (shipped.length || (bill && bill.tracking)) {
+    tf = div('modal-field');
+    var lbl = document.createElement('label'); lbl.htmlFor = 'editTracking'; lbl.textContent = 'เลขพัสดุ'; tf.appendChild(lbl);
+    inp = document.createElement('input'); inp.id = 'editTracking'; inp.autocomplete = 'off'; inp.value = curTrk; inp.placeholder = 'เช่น TH1234567890';
+    tf.appendChild(inp);
+    cs = document.createElement('select'); cs.setAttribute('aria-label', 'ขนส่ง'); cs.style.marginTop = '8px';
+    [['', 'ขนส่ง (ไม่ระบุ — เดาจากเลขพัสดุ)']].concat(Couriers.list.map(function(c) { return [c.code, c.name]; }))
+      .forEach(function(op) { var e = document.createElement('option'); e.value = op[0]; e.textContent = op[1]; cs.appendChild(e); });
+    if (curCourier && ![].some.call(cs.options, function(o) { return o.value === curCourier; })) {
+      var ex = document.createElement('option'); ex.value = curCourier; ex.textContent = Couriers.name(curCourier); cs.appendChild(ex);
+    }
+    cs.value = curCourier;
+    tf.appendChild(cs);
+    if (bill && bill.tracking) tf.appendChild(div('slip-meta', 'เลขนี้จองผ่าน iShip — ถ้าเปลี่ยน สถานะพัสดุเดิมจะถูกล้าง'));
+    el('modalBody').appendChild(tf);
+  }
+  var nf = div('modal-field');
+  var nl = document.createElement('label'); nl.htmlFor = 'editNote'; nl.textContent = 'โน้ตถึงตัวเอง (ลูกค้าไม่เห็น)'; nf.appendChild(nl);
+  var ta = document.createElement('textarea'); ta.id = 'editNote'; ta.rows = 3; ta.maxLength = 500; ta.value = noteOf(items);
+  ta.placeholder = 'เช่น ตีกลับ ส่งใหม่วันที่ 10 · ลูกค้าขอเปลี่ยนที่อยู่';
+  nf.appendChild(ta);
+  el('modalBody').appendChild(nf);
+  openModal('&#x270F;&#xFE0F; แก้ไขการจัดส่ง · ' + escapeHtml(items[0].customer || ''), '', function() {
+    var trk = inp ? inp.value.trim() : null, cr = cs ? cs.value : '';
+    if (inp && !trk) { toast('กรุณากรอกเลขพัสดุ', 'error'); inp.focus(); return; }
+    var note = ta.value.trim();
+    var saveBtn = el('modalSave'); saveBtn.disabled = true;
+    apiCall('adminSetShipInfo', items.map(function(o) { return o.id; }), shipped.map(function(o) { return o.id; }),
+      bill && bill.tracking ? bill.id : null, trk, cr, note).then(function(res) {
+      saveBtn.disabled = false;
+      if (res.status !== 'Success') { toast(res.message || 'บันทึกไม่สำเร็จ', 'error'); return; }
+      items.forEach(function(o) { o.adminNote = note; });
+      if (trk !== null) {
+        shipped.forEach(function(o) { o.tracking = trk; o.courier = cr; });
+        if (bill && bill.tracking && bill.tracking !== trk) { bill.tracking = trk; bill.courier = cr; bill.ishipStatus = ''; bill.ishipCode = ''; bill.ishipStatusAt = ''; }
+      }
+      closeModal(); toast('บันทึกแล้ว', 'success');
+      if (after) after();
+    });
+  }, 'บันทึก');
+  el('modal').classList.add('open');
+  setTimeout(function() { (inp || ta).focus(); }, 50);
 }
 
 var _ordPayments = []; // slips for the loaded orders (no photos), set by loadOrders / loadAllOrders
@@ -3232,7 +3348,37 @@ function openStatusModal(items, opts) {
   el('modalBody').innerHTML = '';
 
   var boxes = [];
-  if (opts.noPick) {
+  if (opts.bulk) {
+    // Ticked from the order list: preview them first, grouped by customer, all
+    // ticked; untick any that shouldn't change. Items are reordered by customer
+    // so boxes[i] still lines up with items[i] in save().
+    var firstAt = {};
+    items.forEach(function(o, i) { var k = normCust(o.customer); if (firstAt[k] === undefined) firstAt[k] = i; });
+    items = items.map(function(o, i) { return { o: o, i: i }; }).sort(function(a, b) {
+      return firstAt[normCust(a.o.customer)] - firstAt[normCust(b.o.customer)] || a.i - b.i;
+    }).map(function(x) { return x.o; });
+    picked = items;
+    var bf = div('modal-field');
+    var bl = document.createElement('label'); bf.appendChild(bl);
+    var box = div('ship-pick-list'), lastCust = null;
+    items.forEach(function(o) {
+      if (normCust(o.customer) !== lastCust) {
+        lastCust = normCust(o.customer);
+        box.appendChild(div('ship-pick-cust', escapeHtml(o.customer || '—')));
+      }
+      var row = document.createElement('label'); row.className = 'ship-pick';
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = true;
+      boxes.push(cb); row.appendChild(cb);
+      var t = document.createElement('span'); t.textContent = o.product + ' ×' + o.qty; row.appendChild(t);
+      var cur = o.shippedAt ? '📦 ' + (o.tracking || 'ส่งแล้ว') : o.status;
+      if (cur) { var st = document.createElement('small'); st.textContent = cur; row.appendChild(st); }
+      box.appendChild(row);
+    });
+    var count = function() { bl.textContent = 'รายการที่จะเปลี่ยน ' + boxes.filter(function(b) { return b.checked; }).length + ' / ' + items.length + ' รายการ'; };
+    box.addEventListener('change', count); count();
+    bf.appendChild(box);
+    el('modalBody').appendChild(bf);
+  } else if (opts.noPick) {
     el('modalBody').appendChild(div('modal-field', '<label>เปลี่ยนสถานะ ' + items.length + ' รายการ</label>'));
   } else if (items.length > 1) {
     var pickField = div('modal-field');
@@ -3323,7 +3469,7 @@ function openStatusModal(items, opts) {
     })[opts.api || 'adminSetOrderStatus'](chosen.map(function(o) { return o.id; }).filter(Boolean), status, inp.value, cs.value);
   }
 
-  openModal('&#x1F4E6; ' + (opts.noPick ? 'เปลี่ยนสถานะ' : escapeHtml(items[0].customer || 'สถานะ')), '', save, 'บันทึก');
+  openModal('&#x1F4E6; ' + (opts.noPick || opts.bulk ? 'เปลี่ยนสถานะ' : escapeHtml(items[0].customer || 'สถานะ')), '', save, 'บันทึก');
   el('modal').classList.add('open');
 }
 
@@ -3423,13 +3569,16 @@ function drawSlips(pays) {
     tabs.appendChild(t);
   });
   ctl.appendChild(tabs);
-  var sel = document.createElement('select'); sel.className = 'slip-list'; sel.setAttribute('aria-label', 'รายการสั่งซื้อ');
-  var used = {}; pays.forEach(function(p) { used[p.listId] = true; });
-  [['', 'ทุกรายการ']].concat(Object.keys(used).map(function(id) { return [id, names[id] || '(รายการที่ลบแล้ว)']; }))
-    .forEach(function(o) { var e = document.createElement('option'); e.value = o[0]; e.textContent = o[1]; sel.appendChild(e); });
-  sel.value = used[_slipView.list] ? _slipView.list : '';
-  sel.onchange = function() { _slipView.list = sel.value; draw(); };
-  ctl.appendChild(sel);
+  var used = {}; pays.forEach(function(p) { used[p.listId] = (used[p.listId] || 0) + 1; });
+  if (!used[_slipView.list]) _slipView.list = '';
+  // Re-made on each pick so its button shows the chosen list
+  var lpSlot = div('lp-slot'); ctl.appendChild(lpSlot);
+  (function drawPicker() {
+    lpSlot.innerHTML = '';
+    lpSlot.appendChild(listPicker([{ id: '', name: 'ทุกรายการ', count: pays.length }].concat(Object.keys(used).map(function(id) {
+      return { id: id, name: names[id] || '(รายการที่ลบแล้ว)', count: used[id] };
+    }).sort(function(a, b) { return a.name.localeCompare(b.name, 'th'); })), _slipView.list, function(id) { _slipView.list = id; drawPicker(); draw(); }));
+  })();
   var chips = div('ord-chips');
   [['all', 'ทั้งหมด'], ['addr', 'มีที่อยู่'], ['noaddr', 'ไม่มีที่อยู่'], ['photo', 'ยังมีรูปสลิป']].forEach(function(c) {
     var b = makeBtn('price-chip' + (/addr/.test(c[0]) ? ' addr-chip' : ''), c[1], function() {
@@ -3503,7 +3652,7 @@ function drawSlips(pays) {
       row.setAttribute('aria-label', 'ดูสลิปของ ' + p.customer);
       var main = div('slip-main');
       var top = div('slip-top');
-      var nm = document.createElement('strong'); nm.textContent = p.customer; top.appendChild(nm);
+      var nm = document.createElement('strong'); nm.textContent = p.customer; top.appendChild(nameRow(nm, p.customer));
       if (PAY_KIND[p.kind]) top.appendChild(payKindTag(p.kind));
       var ln = document.createElement('span'); ln.className = 'slip-listname'; ln.textContent = names[p.listId] || ''; top.appendChild(ln);
       main.appendChild(top);
@@ -5016,13 +5165,12 @@ function drawStages() {
     tabs.appendChild(b);
   });
   ctl.appendChild(tabs);
-  var ls = document.createElement('select'); ls.className = 'slip-list stg-list'; ls.setAttribute('aria-label', 'รายการสั่งซื้อ');
-  [['', 'ทุกรายการสั่งซื้อ']].concat(Object.keys(listName).map(function(id) { return [id, listName[id] || '(ไม่มีชื่อ)']; })
-    .sort(function(a, b) { return a[1].localeCompare(b[1], 'th'); }))
-    .forEach(function(o) { var e = document.createElement('option'); e.value = o[0]; e.textContent = o[1]; ls.appendChild(e); });
-  ls.value = _stm.list || '';
-  ls.onchange = function() { _stm.list = ls.value; drawStages(); };
-  ctl.appendChild(ls);
+  // Each list's count = its orders in the step that's open
+  var inStage = {}, stageAll = 0;
+  B.orders.forEach(function(o) { if (stageOf(o, B) === _stm.stage) { inStage[o.listId] = (inStage[o.listId] || 0) + 1; stageAll++; } });
+  ctl.appendChild(listPicker([{ id: '', name: 'ทุกรายการสั่งซื้อ', count: stageAll }].concat(Object.keys(listName).map(function(id) {
+    return { id: id, name: listName[id] || '(ไม่มีชื่อ)', count: inStage[id] || 0 };
+  }).sort(function(a, b) { return (b.count > 0) - (a.count > 0) || a.name.localeCompare(b.name, 'th'); })), _stm.list || '', function(id) { _stm.list = id; drawStages(); }));
   var sw = div('search-row'); sw.innerHTML = SVG_SEARCH;
   var si = document.createElement('input'); si.placeholder = 'ค้นหาชื่อลูกค้า / สินค้า / เลขพัสดุ'; si.value = _stm.q;
   si.oninput = function() { _stm.q = si.value; draw(); };
@@ -5062,7 +5210,7 @@ function drawStages() {
     var c = div('ocard');
     var head = div('ocard-head');
     var who = div('ocard-who');
-    var nm = document.createElement('span'); nm.className = 'ocard-name'; nm.textContent = custName(g); who.appendChild(nm);
+    var nm = document.createElement('span'); nm.className = 'ocard-name'; nm.textContent = custName(g); who.appendChild(nameRow(nm, custName(g)));
     var sub = div('ocard-sub');
     var shop = document.createElement('span'); shop.className = 'ocard-shop'; shop.textContent = listName[o0.listId] || ''; sub.appendChild(shop);
     who.appendChild(sub); head.appendChild(who);
@@ -5082,6 +5230,7 @@ function drawStages() {
       box.appendChild(it);
     });
     c.appendChild(box);
+    var nt = noteLine(g); if (nt) c.appendChild(nt);
     var foot = div('ocard-foot');
     foot.appendChild(div('ocard-count', g.length + ' รายการ · ' + pcs + ' ชิ้น'));
     foot.appendChild(div('ocard-total', 'รวม <strong>' + escapeHtml(baht(sum)) + '</strong>'));
@@ -5190,6 +5339,8 @@ function drawStages() {
     if (x.b.fee === null) { s.disabled = true; s.title = 'ใส่ค่าส่งก่อน'; }
     return s;
   }
+  // Just the customer, for the copy-name button
+  function billCust(x) { return x.items.length ? custName(x.items) : '@' + x.b.customer; }
   function billTitle(x) {
     var names = unique(x.items.map(function(o) { return listName[o.listId] || ''; })).filter(Boolean);
     return (x.items.length ? custName(x.items) : '@' + x.b.customer) + (names.length ? ' · ' + names.join(', ') : '');
@@ -5364,7 +5515,7 @@ function drawStages() {
       var nm = document.createElement('strong');
       // List names in the title, since item rows leave them out
       nm.textContent = billTitle(x) + (n[b.customer] > 1 ? ' · บิล ' + n[b.customer] : '');
-      top.appendChild(nm);
+      top.appendChild(nameRow(nm, billCust(x)));
       card.appendChild(top);
       itemList(card, x.items, function(line, o) {
         dragSource(line, function() { return { ids: [o.id], cust: b.customer, from: 'bill', bill: b.id }; });
@@ -5396,7 +5547,7 @@ function drawStages() {
         var b = x.b;
         var card = div('bill-card stg-bill');
         var top = div('bill-order-top');
-        var nm = document.createElement('strong'); nm.textContent = billTitle(x); top.appendChild(nm);
+        var nm = document.createElement('strong'); nm.textContent = billTitle(x); top.appendChild(nameRow(nm, billCust(x)));
         top.appendChild(div('slip-meta', escapeHtml('ส่งบิล ' + when(b.sentAt))));
         card.appendChild(top);
         itemList(card, x.items);
@@ -5453,7 +5604,7 @@ function drawStages() {
     var card = div('bill-card stg-bill' + (held ? ' held' : '') + (sel ? ' pickable' : '') + (sel && sel[b.id] ? ' picked' : ''));
     var top = div('bill-order-top');
     if (sel) top.appendChild(div('pick-box', sel[b.id] ? '&#x2713;' : ''));
-    var nm = document.createElement('strong'); nm.textContent = billTitle(x); top.appendChild(nm);
+    var nm = document.createElement('strong'); nm.textContent = billTitle(x); top.appendChild(nameRow(nm, billCust(x)));
     top.appendChild(div('slip-meta', escapeHtml(held ? 'พักไว้ ' + when(b.holdAt) : 'ส่งบิล ' + when(b.sentAt))));
     card.appendChild(top);
     itemList(card, x.items);
@@ -5587,7 +5738,7 @@ function drawStages() {
       var p = parcelOf(x), b = p.main;
       var card = div('bill-card stg-bill');
       var top = div('bill-order-top');
-      var nm = document.createElement('strong'); nm.textContent = billTitle(x); top.appendChild(nm);
+      var nm = document.createElement('strong'); nm.textContent = billTitle(x); top.appendChild(nameRow(nm, billCust(x)));
       card.appendChild(top);
       var tr = div('stg-track');
       var a = document.createElement('a'); a.href = Couriers.trackUrl(p.courier, p.tracking); a.target = '_blank'; a.rel = 'noopener';
@@ -5596,6 +5747,7 @@ function drawStages() {
       st.textContent = b ? (b.ishipStatus || 'รอเข้ารับพัสดุ') + (b.ishipStatusAt ? ' · ' + when(b.ishipStatusAt) : '') : 'กรอกเลขพัสดุเอง — iShip ไม่ได้ติดตาม';
       tr.appendChild(st);
       card.appendChild(tr);
+      var nt = noteLine(x.items); if (nt) card.appendChild(nt);
       itemList(card, x.items);
       var act = div('stg-actions');
       (b ? [['&#x1F5A8; ใบปะหน้า', function() { openIshipLabel(p.tracking); }],
@@ -5603,6 +5755,8 @@ function drawStages() {
          : [['&#x2713; ส่งสำเร็จ', function() { markDelivered(x); }]]).forEach(function(pair) {
         var bt = makeBtn('btn btn-ghost btn-sm', pair[0], pair[1]); bt.type = 'button'; act.appendChild(bt);
       });
+      var ed = makeBtn('btn btn-ghost btn-sm', '&#x270F;&#xFE0F; แก้ไข', function() { openShipEdit(x.items, x.b.tracking ? x.b : null, drawStages); });
+      ed.type = 'button'; ed.title = 'แก้เลขพัสดุ / ขนส่ง และเขียนโน้ตถึงตัวเอง'; act.insertBefore(ed, act.firstChild);
       card.appendChild(act);
       grid.appendChild(card);
     });
@@ -5645,7 +5799,18 @@ function drawStages() {
     var gs = checkouts(S.done.filter(hit));
     if (!gs.length) return empty(STAGES[4].empty);
     var grid = div('stg-grid');
-    gs.slice(0, STAGE_CAP).forEach(function(g) { grid.appendChild(orderCard(g)); });
+    gs.slice(0, STAGE_CAP).forEach(function(g) {
+      var c = orderCard(g);
+      // The bill that booked the parcel (iShip), when its number is the one shown
+      var sh = g.filter(function(o) { return o.shippedAt; })[0];
+      var bill = sh && sh.deliveryId && B.billById[sh.deliveryId];
+      if (bill && (!bill.tracking || bill.tracking !== sh.tracking)) bill = null;
+      var act = div('ocard-ship');
+      var ed = makeBtn('btn btn-ghost btn-sm', '&#x270F;&#xFE0F; แก้ไข', function() { openShipEdit(g, bill, drawStages); });
+      ed.type = 'button'; ed.title = 'แก้เลขพัสดุ / ขนส่ง และเขียนโน้ตถึงตัวเอง';
+      act.appendChild(ed); c.appendChild(act);
+      grid.appendChild(c);
+    });
     body.appendChild(grid); more(gs.length);
   }
 
@@ -6539,25 +6704,17 @@ function renderProductsPanel() {
   setTopbar('สินค้า', selectedSheetName ? 'จาก: ' + selectedSheetName : 'เลือกรายการก่อน');
   var wrap = document.createElement('div');
 
-  var pickerCard = div('section-card');
-  pickerCard.appendChild(div('section-card-header', '<div class="section-card-title">&#x1F4E6; เลือกรายการสั่งซื้อ</div>'));
-  
-  var btnRow = document.createElement('div'); 
-  btnRow.className = 'slider-wrap'; 
-
-  // Use visibleLists instead of allLists
-  for (var i = 0; i < visibleLists.length; i++) {
-    var it = visibleLists[i];
-    var btn = makeBtn(it.sheetId === selectedSheetId ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm', it.name, (function(item) {
-      return function() { 
-        selectedSheetId = item.sheetId; selectedSheetName = item.name; currentProductsSheetId = item.sheetId; 
-        setTopbar('สินค้า', 'จาก: ' + item.name); renderProductsPanel();
-      };
-    })(it));
-    btnRow.appendChild(btn);
-  }
-  pickerCard.appendChild(btnRow); wrap.appendChild(pickerCard);
-  addListFind(pickerCard, btnRow);
+  var pickerCard = div('section-card list-pick-card');
+  var pickHead = div('section-card-header');
+  pickHead.appendChild(div('section-card-title', '&#x1F4E6; เลือกรายการสั่งซื้อ'));
+  pickHead.appendChild(listPicker(visibleLists.map(function(l) {
+    return { id: l.sheetId, name: l.name + (l.status === 'Open' ? '' : ' (ปิดรับ)') };
+  }), selectedSheetId || '', function(id) {
+    var item = visibleLists.filter(function(l) { return l.sheetId === id; })[0]; if (!item) return;
+    selectedSheetId = item.sheetId; selectedSheetName = item.name; currentProductsSheetId = item.sheetId;
+    setTopbar('สินค้า', 'จาก: ' + item.name); renderProductsPanel();
+  }, 'รายการสั่งซื้อ', '— เลือกรายการสั่งซื้อ —'));
+  pickerCard.appendChild(pickHead); wrap.appendChild(pickerCard);
 
   var prodHolder = document.createElement('div'); prodHolder.id = 'productsTable';
   if (!selectedSheetId) prodHolder.appendChild(div('state-empty', '&#x1F4CC; เลือกรายการด้านบนเพื่อดูสินค้า'));
@@ -7903,20 +8060,21 @@ function renderStockContent() {
   if (_whTarget && !lists.some(function(l) { return l.sheetId === _whTarget; })) _whTarget = '';
   if (!_whTarget && selectedSheetId && selectedSheetId !== 'ALL' && lists.some(function(l) { return l.sheetId === selectedSheetId; })) _whTarget = selectedSheetId;
   var tgt = div('wh-target');
-  var tLbl = document.createElement('label'); tLbl.htmlFor = 'whTargetSel'; tLbl.textContent = 'นำเข้าไปที่';
-  var tSel = document.createElement('select'); tSel.id = 'whTargetSel';
-  tSel.innerHTML = '<option value="">— เลือกรายการสั่งซื้อ —</option>';
-  lists.forEach(function(l) {
-    var o = document.createElement('option'); o.value = l.sheetId; o.textContent = l.name + (l.status === 'Open' ? '' : ' (ปิดรับ)');
-    if (l.sheetId === _whTarget) o.selected = true;
-    tSel.appendChild(o);
-  });
-  tSel.onchange = function() {
-    _whTarget = tSel.value; tgt.classList.remove('need');
-    try { localStorage.setItem('whTargetList', _whTarget); } catch (e) {}
-    renderStockCards(el('stockCardGrid'), stockSearchQuery);
-  };
-  tgt.appendChild(tLbl); tgt.appendChild(tSel);
+  var tLbl = document.createElement('span'); tLbl.className = 'wh-target-label'; tLbl.textContent = 'นำเข้าไปที่';
+  tgt.appendChild(tLbl);
+  // Same card picker as the other pages; re-made on each pick so it shows the choice
+  var tSlot = div('lp-slot'); tgt.appendChild(tSlot);
+  (function drawTarget() {
+    tSlot.innerHTML = '';
+    tSlot.appendChild(listPicker(lists.map(function(l) {
+      return { id: l.sheetId, name: l.name + (l.status === 'Open' ? '' : ' (ปิดรับ)') };
+    }), _whTarget, function(id) {
+      _whTarget = id; tgt.classList.remove('need');
+      try { localStorage.setItem('whTargetList', _whTarget); } catch (e) {}
+      drawTarget();
+      renderStockCards(el('stockCardGrid'), stockSearchQuery);
+    }, 'นำเข้าไปที่', '— เลือกรายการสั่งซื้อ —'));
+  })();
   if (!_whDelMode) wrap.appendChild(tgt);
 
   // ── Stats: variant stock counts too; unlimited items are counted separately ──

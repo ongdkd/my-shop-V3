@@ -2979,3 +2979,7 @@ begin
 end $$;
 revoke all on function public.customer_orders(text) from public;
 grant execute on function public.customer_orders(text) to anon, authenticated;
+
+-- ── Admin note on orders (2026-12-07b-order-admin-note.sql) ───
+-- Admin only: orders are admin-only (RLS) and customer_orders() lists its fields by name
+alter table public.orders add column if not exists admin_note text not null default '';

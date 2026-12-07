@@ -801,6 +801,11 @@ a.ocard-phone{text-decoration:underline;text-decoration-color:var(--border-stron
 .modal-field label.ship-pick input{width:18px;height:18px;flex-shrink:0;padding:0;}
 .ship-pick span{flex:1;min-width:0;}
 .ship-pick small{flex-shrink:0;font-size:0.72rem;color:#007A5A;font-weight:600;}
+/* Bulk status: preview of the ticked items, by customer, scrolls inside the window */
+.ship-pick-list{max-height:min(320px,40vh);overflow-y:auto;padding-right:4px;}
+.ship-pick-cust{font-size:.8rem;font-weight:800;color:var(--text);margin:10px 0 6px;}
+.ship-pick-cust:first-child{margin-top:0;}
+.ship-pick-list label.ship-pick{padding:8px 10px;}
 .ocard-ship-info{flex:1;min-width:0;font-size:0.78rem;font-weight:600;color:#007A5A;overflow-wrap:anywhere;}
 .obar{position:sticky;bottom:0;z-index:50;display:flex;align-items:center;gap:12px;margin-top:12px;}
 .obar-all{display:flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;color:var(--text-2);cursor:pointer;min-height:44px;}
@@ -1422,22 +1427,25 @@ body.touch-dragging *{-webkit-touch-callout:none;}
 .olist:not(.selecting) .order-sel,.olist:not(.selecting) .ocard-sel{display:none;}
 .obar:not(.selecting) .obar-sel{display:none!important;}
 .obar-toggle{white-space:nowrap;}
-/* Search box above the list picker chips */
-.list-find{flex:0 1 340px;min-width:0;}
-@media(max-width:850px){.list-find{flex:none;}}
-@media(max-width:560px){
-  .content:has(.ord-ctl) .section-card:has(>.slider-wrap)>.section-card-header:has(>.list-find){display:flex;margin-bottom:10px;}
-  .content:has(.ord-ctl) .section-card-header:has(>.list-find)>.section-card-title{display:none;}
-}
-.list-find .search-row input{flex:1;width:auto;min-width:0;}
-.list-find-none{font-size:.8rem;color:var(--text-3);margin-top:6px;}
 .ogroup .ocard-name,.ogroup .ocard-phone{display:none;}
 @media(max-width:850px){.btn-sm{min-height:44px;}.ocard input[type=checkbox],.obar input[type=checkbox]{width:24px;height:24px;}}
 /* Order list toolbar under the heading: เลือกทั้งหมด · tag chips · อัปเดตสถานะ · ลบ
    (chips scroll sideways). Phones: buttons share one row, chips below */
-.otool-row{display:flex;align-items:center;gap:8px;margin:-4px 0 14px;}
-.otool-row>.obar-toggle{flex:0 0 auto;}
-.otag-row{flex:1 1 0;min-width:0;align-items:center;margin:0;padding-bottom:4px;}
+.otool-row{display:flex;align-items:center;gap:8px;margin:-4px -20px 14px;padding:8px 20px;position:sticky;top:-24px;z-index:30;background:var(--surface);border-bottom:1.5px solid var(--border);}
+.otool-row>.btn{flex:0 0 auto;margin:0;}
+.otag-row{flex:1 1 0;min-width:0;align-items:center;margin:0;padding:0;scrollbar-width:none;}
+.otag-row::-webkit-scrollbar{display:none;}
+.otag-row>.btn{margin:0;}
+/* match the page and card padding, which shrink on tablets and phones */
+@media(max-width:850px){.otool-row{top:-12px;margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px;}}
+@media(max-width:560px){.otool-row{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px;}}
+/* Customer name + copy button */
+.oname-row{display:flex;align-items:center;gap:4px;min-width:0;}
+.oname-row>.ocard-name{min-width:0;}
+.oname-copy{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:none;border-radius:6px;background:none;color:var(--text-3);cursor:pointer;font-size:.8rem;font-weight:800;}
+.oname-copy:hover{background:var(--surface-2);color:var(--primary);}
+.oname-copy.done{color:var(--success,#1a9e5c);}
+.ogroup .ocard .oname-row{display:none;}
 @media(max-width:850px){
   .otool-row{flex-wrap:wrap;}
   .otool-row>.obar-toggle{flex:1 1 0;min-width:0;padding:0 6px;justify-content:center;}
@@ -1446,3 +1454,48 @@ body.touch-dragging *{-webkit-touch-callout:none;}
 @media(max-width:420px){.obar-long{display:none;}}
 .otag-n{font-size:.72rem;font-weight:700;opacity:.65;margin-left:2px;}
 .otag.on .otag-n{opacity:.9;}
+/* Admin's own note on a checkout / bill (customers never see it) */
+.admin-note{margin:4px 0 8px;padding:7px 10px;border-radius:8px;background:#FFF8E1;border:1px solid #F3DFA2;color:#6B5200;font-size:.8rem;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;}
+.ocard>.admin-note{margin:2px 12px 10px;}
+/* Order-list picker: button + panel with search and list cards (status, slips) */
+.lp{position:relative;min-width:0;max-width:100%;}
+.lp-btn{display:flex;align-items:center;gap:8px;width:280px;max-width:100%;padding:8px 12px;border:1.5px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-family:var(--font);font-size:.85rem;font-weight:600;cursor:pointer;text-align:left;}
+.lp.open .lp-btn,.lp-btn:focus-visible{border-color:var(--primary);}
+.lp-btn-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lp-caret{color:var(--text-3);font-size:.8rem;}
+.lp-panel{position:absolute;top:calc(100% + 6px);left:0;z-index:60;width:min(640px,calc(100vw - 32px));padding:12px;background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius-md);box-shadow:0 14px 36px rgba(46,31,40,.18);}
+.lp-panel .search-row input{flex:1;width:auto;min-width:0;}
+.lp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;margin-top:10px;max-height:min(420px,60vh);overflow-y:auto;padding:2px;}
+/* Like the shop's list cards, smaller: cover picture on top, name under it */
+.lp-card{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;overflow:hidden;border:1.5px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-family:var(--font);font-size:.78rem;font-weight:700;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s;}
+.lp-card:hover{border-color:var(--primary);box-shadow:0 4px 12px rgba(46,31,40,.10);}
+.lp-card.on{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary);}
+.lp-pic{position:relative;aspect-ratio:16/10;background:linear-gradient(135deg,var(--primary-light),var(--surface-2));}
+.lp-pic::before{content:'\1F6CD';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:1.4rem;opacity:.5;}
+.lp-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.lp-name{margin:7px 9px 8px;padding:0;line-height:1.3;max-height:2.6em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;}
+.lp-card.on .lp-name{color:var(--primary);}
+.lp-pic .lp-count{position:absolute;top:6px;right:6px;z-index:1;box-shadow:0 1px 4px rgba(0,0,0,.18);}
+.lp-count{flex:0 0 auto;min-width:24px;padding:1px 7px;border-radius:999px;background:var(--surface);color:var(--text-2);font-size:.72rem;font-weight:800;text-align:center;}
+.lp-card.on .lp-count{background:var(--primary);color:#fff;}
+/* "All lists": a plain bar across the top */
+.lp-card.lp-all{grid-column:1/-1;flex-direction:row;align-items:center;min-height:42px;padding:0 10px 0 0;background:var(--surface-2);}
+.lp-card.lp-all .lp-name{flex:1;margin:8px 12px;max-height:none;}
+.lp-card.lp-all.on{background:var(--primary);color:#fff;box-shadow:none;}
+.lp-card.lp-all.on .lp-name{color:#fff;}
+.lp-card.lp-all.on .lp-count{background:rgba(255,255,255,.25);}
+.lp-none{margin-top:10px;font-size:.8rem;color:var(--text-3);}
+.lp-slot{min-width:0;max-width:100%;}
+@media(max-width:560px){.lp,.lp-slot{flex:1 1 100%;width:100%;}.lp-btn{width:100%;}.lp-panel{width:auto;right:0;}.lp-grid{grid-template-columns:1fr 1fr;gap:8px;}}
+.lp-placeholder{color:var(--text-3);font-weight:500;}
+/* Orders / products: picker on the heading row; phones drop the heading */
+.list-pick-card>.section-card-header{margin-bottom:0;}
+@media(max-width:850px){.list-pick-card .lp-btn{width:100%;}}
+@media(max-width:560px){
+  .list-pick-card{padding-top:10px;padding-bottom:10px;margin-bottom:10px;}
+  .list-pick-card .section-card-title{display:none;}
+}
+/* Stock: import target */
+.wh-target-label{font-size:0.82rem;font-weight:700;color:var(--text-2);white-space:nowrap;}
+.wh-target .lp-slot{flex:1;min-width:0;}
+.wh-target .lp-btn{width:100%;min-height:44px;}

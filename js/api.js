@@ -629,7 +629,8 @@
       shippedAt: r.shipped_at || '',
       tracking: r.tracking || '',
       deliveryId: r.delivery_id || '', // delivery bill (arrived items grouped for one fee)
-      courier: r.courier || ''          // iShip courier code of the parcel
+      courier: r.courier || '',         // iShip courier code of the parcel
+      adminNote: r.admin_note || ''     // admin's own note (2026-12-07b-order-admin-note.sql)
     };
   }
 
@@ -1531,6 +1532,39 @@
         }
         if (!r.data || !r.data.length) return err('ไม่พบบิลนี้');
         return ok({ holdAt: r.data[0].hold_at || '' });
+      } catch (e) { return e.__json || err(e.message || e); }
+    },
+
+    // Edit a shipped parcel / finished checkout: its tracking number and courier
+    // (shipped rows only; shipped_at stays) and admin's own note (every row).
+    // deliveryId: the bill whose number is changing too; its iShip status is
+    // cleared when the number changes, since it was about the old number.
+    // tracking === null leaves numbers alone (note only).
+    adminSetShipInfo: async function (orderIds, shippedIds, deliveryId, tracking, courier, note) {
+      try {
+        requireSb(); await requireAdmin();
+        if (!orderIds || !orderIds.length) return err('ไม่พบคำสั่งซื้อ');
+        var n = await sb.from('orders').update({ admin_note: String(note || '').trim().slice(0, 500) }).in('id', orderIds).select('id');
+        if (n.error) {
+          if (/admin_note/.test(String(n.error.message || ''))) return err('รันไฟล์ supabase/migrations/2026-12-07b-order-admin-note.sql ใน SQL Editor ก่อน');
+          return err(n.error.message);
+        }
+        if (tracking === null || tracking === undefined) return ok({});
+        tracking = String(tracking || '').trim(); courier = String(courier || '');
+        if (shippedIds && shippedIds.length) {
+          var r = await sb.from('orders').update({ tracking: tracking, courier: courier }).in('id', shippedIds).select('id');
+          if (r.error) return err(r.error.message);
+        }
+        if (deliveryId) {
+          var cur = await sb.from('deliveries').select('tracking').eq('id', deliveryId).maybeSingle();
+          if (cur.error) return err(cur.error.message);
+          if (cur.data && (cur.data.tracking || '') !== tracking) {
+            var d = await sb.from('deliveries').update({ tracking: tracking, courier: courier, iship_status: '', iship_status_text: '', iship_status_at: null })
+              .eq('id', deliveryId).select('id');
+            if (d.error) return err(d.error.message);
+          }
+        }
+        return ok({});
       } catch (e) { return e.__json || err(e.message || e); }
     },
 
