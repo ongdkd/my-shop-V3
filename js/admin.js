@@ -3625,7 +3625,12 @@ function slipCat(p) { return p.deliveryId ? 'bill' : 'order'; }
 function renderSlipsPanel() {
   setTopbar('สลิป / ที่อยู่', 'หลักฐานการโอนและที่อยู่จากลูกค้า');
   el('topbarActions').innerHTML = '';
+  // SlipOK checks left; tap to read it again
+  var qb = tbBtn('btn btn-ghost btn-sm slip-quota', '&#x1F9FE;', 'โควต้าตรวจสลิป …', 1, loadSlipQuota);
+  qb.id = 'slipQuotaBtn';
+  el('topbarActions').appendChild(qb);
   el('topbarActions').appendChild(makeBtn('btn btn-ghost btn-sm', '&#x21BB; รีเฟรช', renderSlipsPanel));
+  loadSlipQuota();
   el('content').innerHTML = ''; el('content').appendChild(makeSpinner());
   google.script.run.withSuccessHandler(function(r) {
     var res; try { res = JSON.parse(r); } catch (e) { res = { message: 'เกิดข้อผิดพลาด' }; }
@@ -3635,6 +3640,30 @@ function renderSlipsPanel() {
   }).withFailureHandler(function() {
     el('content').innerHTML = ''; el('content').appendChild(div('state-empty', 'โหลดสลิปไม่สำเร็จ'));
   }).adminGetPayments();
+}
+
+var SLIP_QUOTA_LOW = 20; // amber at or under this many checks left
+function loadSlipQuota() {
+  var b = el('slipQuotaBtn'); if (!b) return;
+  var lb = b.querySelector('.tb-lb');
+  b.classList.remove('low', 'out', 'bad');
+  lb.textContent = 'โควต้าตรวจสลิป …';
+  apiCall('adminSlipQuota').then(function(r) {
+    b = el('slipQuotaBtn'); if (!b) return;
+    lb = b.querySelector('.tb-lb');
+    var text, tip;
+    if (r.status !== 'Success') {
+      b.classList.add('bad'); text = 'โควต้า ?'; tip = r.message || 'อ่านโควต้าไม่สำเร็จ';
+    } else {
+      var left = Number(r.quota) || 0, over = Number(r.overQuota) || 0;
+      text = over > 0 ? 'เกินโควต้า ' + over.toLocaleString('en-US') + ' ครั้ง' : 'ตรวจสลิปเหลือ ' + left.toLocaleString('en-US') + ' ครั้ง';
+      tip = 'SlipOK: เหลือ ' + left + ' ครั้ง' + (over ? ' · ใช้เกิน ' + over + ' ครั้ง' : '') + ' — แตะเพื่ออัปเดต';
+      if (over > 0 || left <= 0) b.classList.add('out'); else if (left <= SLIP_QUOTA_LOW) b.classList.add('low');
+      b.setAttribute('data-n', over > 0 ? '!' : left > 999 ? '999+' : left);
+    }
+    lb.textContent = text; b.title = tip; b.setAttribute('aria-label', text);
+    fitTopbar();
+  });
 }
 
 function drawSlips(pays) {

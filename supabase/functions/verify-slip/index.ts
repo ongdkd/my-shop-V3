@@ -57,8 +57,31 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return fail("method");
   if (!API_KEY || !BRANCH) return fail("ร้านยังไม่ได้ตั้งค่าระบบตรวจสลิป กรุณาติดต่อร้าน", "service");
 
-  let payload = "";
-  try { payload = String((await req.json()).payload ?? "").trim(); } catch { /* empty body */ }
+  let body: Record<string, unknown> = {};
+  try { body = await req.json(); } catch { /* empty body */ }
+
+  // Admin only: how many checks the SlipOK package has left (GET …/quota). Costs no quota.
+  if (body.action === "quota") {
+    const me = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+    });
+    const { data: isAdmin } = await me.rpc("is_admin");
+    if (isAdmin !== true) return reply({ ok: false, message: "ต้องเข้าสู่ระบบแอดมิน" }, 403);
+    try {
+      const r = await fetch(`https://api.slipok.com/api/line/apikey/${encodeURIComponent(BRANCH)}/quota`, {
+        headers: { "x-authorization": API_KEY }, signal: AbortSignal.timeout(15_000),
+      });
+      const q = await r.json();
+      if (q?.success !== true || !q.data) {
+        return reply({ ok: false, slipok: Number(q?.code) || null, message: "อ่านโควต้า SlipOK ไม่สำเร็จ" + (q?.message ? " (" + q.message + ")" : "") });
+      }
+      return reply({ ok: true, quota: Number(q.data.quota) || 0, overQuota: Number(q.data.overQuota) || 0 });
+    } catch {
+      return reply({ ok: false, message: "เชื่อมต่อ SlipOK ไม่ได้" });
+    }
+  }
+
+  const payload = String(body.payload ?? "").trim();
   if (!/^[\x21-\x7e]{8,256}$/.test(payload)) return fail(SLIP_ERRORS[1000]);
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });

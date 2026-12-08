@@ -814,6 +814,17 @@
       } catch (e) { return JSON.stringify({ status: 'Error', code: 'service', message: String(e.message || e) }); }
     },
 
+    // Admin: SlipOK checks left in the package (verify-slip, action quota)
+    adminSlipQuota: async function () {
+      try {
+        requireSb(); await requireAdmin();
+        var r = await sb.functions.invoke('verify-slip', { body: { action: 'quota' } });
+        if (r.error || !r.data) return err('อ่านโควต้าไม่ได้ — deploy ฟังก์ชัน verify-slip ล่าสุดก่อน');
+        if (!r.data.ok) return err(r.data.message || 'อ่านโควต้าไม่สำเร็จ');
+        return ok({ quota: r.data.quota, overQuota: r.data.overQuota });
+      } catch (e) { return e.__json || err(e.message || e); }
+    },
+
     // What this customer already ordered in a list (¥ and full ฿), so the cart can
     // count gifts on the whole round. Zeros when unknown.
     customerListTotals: async function (sheetId, name) {

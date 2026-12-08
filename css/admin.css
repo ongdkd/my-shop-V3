@@ -60,6 +60,9 @@ button:focus-visible,a:focus-visible,.nav-item:focus-visible{outline:2px solid v
 .tb-btn.tb-icon[data-n]::after{content:attr(data-n);position:absolute;top:1px;right:1px;min-width:15px;height:15px;padding:0 4px;border-radius:99px;background:var(--text);color:#fff;font-size:.6rem;font-weight:700;line-height:15px;text-align:center;box-sizing:border-box;}
 .topbar-actions:has(.tb-spacer){flex:1 1 auto;}
 .topbar-actions>.btn{flex-shrink:0;}
+.slip-quota.low{color:#8B5E00;background:var(--warning-light);border-color:var(--warning);}
+.slip-quota.out{color:var(--error);background:var(--error-light);border-color:var(--error);}
+.slip-quota.bad{color:var(--text-3);}
 .wh-del-btn:not(:disabled){color:var(--error);border-color:var(--error);background:var(--error-light);}
 @media(max-width:420px){.topbar-actions:has(.tb-spacer){gap:6px;}.tb-btn.tb-icon{width:36px;}.tb-spacer{min-width:4px;}}
 .tb-btn .tb-ic{font-size:1rem;line-height:1;}
