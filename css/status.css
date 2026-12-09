@@ -3,7 +3,7 @@
    own panels); this page scrolls as a normal page, so undo that here. */
 html, body { height: auto; min-height: 100%; overflow: visible; }
 .st-page { max-width: 720px; margin: 0 auto; padding: 20px 16px 48px; background: var(--surface); min-height: 100vh; min-height: 100dvh; }
-.st-back { display: inline-block; font-size: 0.82rem; color: var(--primary); text-decoration: none; font-weight: 600; margin-bottom: 10px; }
+.st-topbar { display: flex; align-items: center; margin-bottom: 10px; }
 .st-title { font-size: 1.5rem; font-weight: 700; line-height: 1.25; }
 .st-sub { font-size: 0.85rem; color: var(--text-2); margin: 4px 0 16px; }
 
@@ -61,11 +61,15 @@ html, body { height: auto; min-height: 100%; overflow: visible; }
 .st-ptag { font-size: 0.74rem; font-weight: 600; border-radius: 999px; padding: 2px 10px; background: var(--primary-light, #FDE8F1); color: var(--primary); }
 .st-ptag.dep { background: var(--warning-light); color: #8B5E00; }
 .st-ptag.gift { background: var(--success-light); color: #007A5A; }
+.st-ptag.round { background: var(--surface-2, #F6F6F8); color: var(--text-2); font-weight: 500; }
+.st-pitem .st-note-line { font-weight: 600; color: #8B5E00; }
+.st-pitem .st-pill { align-self: flex-start; margin-top: 5px; }
 .st-pline { font-size: 0.84rem; color: var(--text-2); margin-top: 5px; }
 .st-pline strong { color: var(--text); }
 .st-pfull { font-size: 0.76rem; color: var(--text-3); margin-top: 2px; }
 .st-later { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 0.76rem; color: var(--text-2); margin-top: 2px; }
 .st-paid.ok { color: #007A5A; font-weight: 600; }
+.st-credit { margin: 0 0 12px; padding: 9px 12px; border-radius: 10px; background: var(--success-light, #E8FBF5); }
 .st-paid.hold { flex-basis: 100%; padding: 6px 10px; border-radius: 8px; background: var(--warning-light); color: #8B5E00; font-weight: 600; }
 
 .st-dialog { margin: auto; border: none; border-radius: var(--radius-lg); padding: 20px; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); box-shadow: 0 20px 60px rgba(26,29,58,0.25); font-family: var(--font); color: var(--text); }
@@ -139,3 +143,4 @@ html, body { height: auto; min-height: 100%; overflow: visible; }
 a.st-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 /* Amount and time come from the bank once the slip is checked */
 .st-field input[readonly] { background: var(--surface-2); color: var(--text-2); }
+.st-card .st-credit { margin: 8px 14px 0; font-size: 0.8rem; }

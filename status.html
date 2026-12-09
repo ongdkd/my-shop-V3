@@ -8,14 +8,38 @@
 <link rel="apple-touch-icon" href="img/logo-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/index.css?v=20261207a">
-<link rel="stylesheet" href="css/status.css?v=20261207a">
+<link rel="stylesheet" href="css/index.css?v=20261210a">
+<link rel="stylesheet" href="css/status.css?v=20261210d">
 <link rel="stylesheet" href="css/theme-pink.css?v=20261102c">
 <script src="js/season.js?v=xmas-intro-2"></script>
 </head>
 <body>
 <main class="st-page">
-  <a class="st-back" href="index.html">&#x2190; กลับไปหน้าสั่งซื้อ</a>
+  <div class="st-topbar">
+    <button class="menu-btn" id="stMenuBtn" type="button" aria-label="เปิดเมนู" aria-controls="sideMenu" aria-expanded="false">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+  </div>
+  <div id="sideMenuOverlay"></div>
+  <nav id="sideMenu" aria-label="เมนู">
+    <div class="side-menu-header">
+      <span>เมนู</span>
+      <button class="side-menu-close" id="stMenuClose" type="button" aria-label="ปิดเมนู">&#x2715;</button>
+    </div>
+    <div class="side-menu-user" id="stMenuUser" hidden>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <span>ชื่อ</span> <strong id="stMenuName"></strong>
+    </div>
+    <a class="side-menu-status active" href="status.html" aria-current="page">
+      <span class="sms-icon" aria-hidden="true">&#x1F4E6;</span>
+      <span><strong>เช็คสถานะ / แจ้งโอน</strong><small>หน้านี้</small></span>
+    </a>
+    <div class="side-menu-section">สั่งซื้อเพิ่ม</div>
+    <div id="sideMenuList" class="side-menu-list"></div>
+    <div class="side-menu-footer">
+      <a class="side-menu-back-btn" href="index.html">&#x2190; กลับหน้า Hub</a>
+    </div>
+  </nav>
   <div class="st-head st-glass">
   <div class="hub-brand">
   <img class="shop-logo" src="img/logo-256.webp" alt="Kagayaku Shop" width="52" height="52">
@@ -104,10 +128,10 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous"></script>
 <script src="js/config.js?v=20261031u"></script>
-<script src="js/api.js?v=20261208a"></script>
+<script src="js/api.js?v=20261210a"></script>
 <script src="js/couriers.js?v=20261031a"></script>
 <script src="js/thai-address.js?v=20261031c"></script>
-<script src="js/paid.js?v=20261122y"></script>
-<script src="js/status.js?v=20261207b"></script>
+<script src="js/paid.js?v=20261210b"></script>
+<script src="js/status.js?v=20261210g"></script>
 </body>
 </html>

@@ -127,7 +127,9 @@
     }
     return { name: o.product, option: '' };
   }
-  function priceRow(o) {
+  // extra (tabs after paying): st = status pill instead of the shop's label, tracking line,
+  // note under the price (e.g. what's left to pay), tag = the round's name on a bill
+  function priceRow(o, extra) {
     var row = h('div', 'st-item st-pitem'), n = optionOf(o), qty = Number(o.qty) || 1;
     var gift = o.payType === 'Gift', dep = o.payType === 'Deposit';
     var pic = h('div', 'st-pthumb');
@@ -142,17 +144,24 @@
     var tags = h('div', 'st-ptags');
     if (n.option) tags.appendChild(h('span', 'st-ptag', n.option));
     if (gift) tags.appendChild(h('span', 'st-ptag gift', 'ของแถม'));
-    if (dep) tags.appendChild(h('span', 'st-ptag dep', 'มัดจำ'));
+    var plain = extra && extra.plain; // after paying: what and how many, no prices
+    if (dep && !plain) tags.appendChild(h('span', 'st-ptag dep', 'มัดจำ'));
+    if (extra && extra.tag) tags.appendChild(h('span', 'st-ptag round', extra.tag));
     if (tags.children.length) main.appendChild(tags);
     var line = h('div', 'st-pline');
-    if (gift) line.appendChild(document.createTextNode(qty + ' ชิ้น · ฟรี'));
+    if (plain) line.appendChild(document.createTextNode(qty + ' ชิ้น' + (gift ? ' · ฟรี' : '')));
+    else if (gift) line.appendChild(document.createTextNode(qty + ' ชิ้น · ฟรี'));
     else {
       line.appendChild(document.createTextNode(qty + ' x ' + baht(Number(o.total) / qty) + ' = '));
       line.appendChild(h('strong', '', baht(o.total)));
     }
     main.appendChild(line);
-    if (dep && Number(o.totalFull) > Number(o.total)) main.appendChild(h('div', 'st-pfull', 'ราคาเต็ม: ' + baht(Number(o.totalFull) / qty) + (qty > 1 ? ' / ชิ้น' : '')));
-    if (o.status && o.status !== 'ยกเลิก') main.appendChild(h('span', 'st-pill custom', o.status));
+    if (!plain && dep && Number(o.totalFull) > Number(o.total)) main.appendChild(h('div', 'st-pfull', 'ราคาเต็ม: ' + baht(Number(o.totalFull) / qty) + (qty > 1 ? ' / ชิ้น' : '')));
+    if (extra) {
+      if (extra.note) main.appendChild(h('div', 'st-note-line', extra.note));
+      if (extra.st) main.appendChild(h('span', 'st-pill ' + extra.st.cls, extra.st.text));
+      if (extra.tracking) main.appendChild(trackingLine(extra.tracking, extra.courier, extra.trackStatus));
+    } else if (o.status && o.status !== 'ยกเลิก') main.appendChild(h('span', 'st-pill custom', o.status));
     row.appendChild(main);
     return row;
   }
@@ -198,13 +207,18 @@
       return;
     }
 
-    // Slips pay this customer's orders oldest first (js/paid.js): what they order after
-    // paying — or what the shop adds later — waits in รอชำระเงิน as a new bill
-    var paid = window.Paid ? Paid.paidOrders(orders, pays) : {};
+    // Slips pay this customer's orders oldest first, but only orders placed before the slip
+    // (js/paid.js): what they order after paying — or what the shop adds later — waits in
+    // รอชำระเงิน for a new slip. Money left over is credit for the delivery bill.
+    var slipState = window.Paid ? Paid.state(orders, pays) : { paid: {}, due: {}, credit: {} };
+    var paid = slipState.paid;
     var ctx = { pays: pays, bills: {}, trackStatus: {}, listDue: {} };
     // What is still owed per round (the slip check asks for exactly this)
-    orders.forEach(function (o) { if (o.status !== 'ยกเลิก') ctx.listDue[o.listId] = (ctx.listDue[o.listId] || 0) + (Number(o.total) || 0); });
-    pays.forEach(function (p) { if (!p.deliveryId) ctx.listDue[p.listId] = (ctx.listDue[p.listId] || 0) - (Number(p.amount) || 0); });
+    Object.keys(slipState.due).forEach(function (k) { ctx.listDue[k.slice(0, k.indexOf('|'))] = slipState.due[k]; });
+    // Credit stays with its round: what each round has left after the bills that used it
+    ctx.creditLeft = {};
+    var pool = window.Paid && Paid.creditLeft ? Paid.creditLeft(slipState.credit, orders, res.deliveries || []) : {};
+    Object.keys(pool).forEach(function (k) { var id = k.slice(0, k.indexOf('|')); ctx.creditLeft[id] = (ctx.creditLeft[id] || 0) + pool[k]; });
     (res.deliveries || []).forEach(function (d) {
       ctx.bills[d.id] = d;
       if (d.tracking && d.ishipStatus) ctx.trackStatus[d.tracking] = d.ishipStatus; // kept fresh by iShip
@@ -302,10 +316,13 @@
       var mine = ctx.pays.filter(function (p) { return p.listId === l.id && !p.deliveryId; });
       var sent = tab.id === 'pay' ? (mine.length ? 'รายการใหม่ · ยังไม่ได้ชำระ' : 'ยังไม่ได้ส่งสลิป')
         : mine.length ? '✓ ส่งสลิปแล้ว ' + mine.length + ' ครั้ง' : owed > 0 ? '✓ ชำระมัดจำแล้ว' : '✓ ชำระแล้ว';
-      head.appendChild(h('div', 'st-card-meta' + (tab.id !== 'pay' ? ' ok' : ''), tab.id === 'done' || tab.id === 'ship' ? pcs + ' ชิ้น · ' + baht(sum) : sent));
+      head.appendChild(h('div', 'st-card-meta' + (tab.id !== 'pay' ? ' ok' : ''), tab.id === 'pay' ? sent : pcs + ' ชิ้น'));
       // A slip may have covered part of an order: ask for exactly what's still owed
       if (tab.id === 'pay' && ctx.listDue[l.id] > 0.009 && ctx.listDue[l.id] < sum) sum = Math.round(ctx.listDue[l.id] * 100) / 100;
       card.appendChild(head);
+      // Money left from this round's slip (e.g. a cancelled item's deposit) comes off this
+      // round's rest; the shop's bill takes it off the same way
+      var cl = Math.round((ctx.creditLeft[l.id] || 0) * 100) / 100;
       // One parcel for the whole card: its status and tracking show once, under the items
       var parcels = {};
       l.items.forEach(function (o) { parcels[o.shippedAt ? o.tracking || '-' : ''] = true; });
@@ -314,7 +331,7 @@
         if (tab.id === 'pay') { card.appendChild(priceRow(o)); return; }
         var st = oneParcel ? null : webStatus(o);
         if (tab.id === 'arrive' && ARRIVED.test(o.status)) st = { text: 'ถึงไทยแล้ว · รอร้านสรุปค่าส่ง', cls: 'custom' };
-        card.appendChild(itemRow(itemName(o), o.qty, st, o.shippedAt && !oneParcel ? o.tracking : '', '', o.courier, ctx.trackStatus[o.tracking]));
+        card.appendChild(priceRow(o, { plain: true, note: tab.id === 'arrive' && restOf(o) ? 'ส่วนที่เหลือ ' + baht(restOf(o)) : '', st: st, tracking: o.shippedAt && !oneParcel ? o.tracking : '', courier: o.courier, trackStatus: ctx.trackStatus[o.tracking] }));
       });
       if (oneParcel) {
         var o0 = l.items[0], parcel = h('div', 'st-parcel');
@@ -342,12 +359,17 @@
         if (autoPay && l.id === autoPay) { autoPay = null; setTimeout(function () { openPay({ listId: l.id, title: l.name, amount: sum }); }, 0); }
         foot.appendChild(btns);
       } else if (tab.id === 'arrive') {
-        foot.appendChild(amountBox(owed > 0 ? 'ส่วนที่เหลือ (ชำระเมื่อของถึงไทย) + ค่าส่ง' : 'ชำระครบแล้ว · รอค่าส่งเมื่อของถึงไทย',
-          owed > 0 ? baht(owed) : '✓'));
-        // No slip here: the rest + delivery fee is paid with the shop's bill in tab 3
-      } else if (mine.length) {
-        foot.appendChild(h('div', 'st-paid ok', sent));
-      } else { out.appendChild(card); return; }
+        // What's left to pay when the items arrive (with the delivery fee, on the shop's bill)
+        var less = Math.min(cl, owed), left = Math.round((owed - less) * 100) / 100;
+        var box = amountBox(left > 0 ? 'ส่วนที่เหลือ (ชำระเมื่อของถึงไทย) + ค่าส่ง' : 'ชำระครบแล้ว · รอค่าส่งเมื่อของถึงไทย',
+          left > 0 ? baht(left) : '✓');
+        if (less > 0) {
+          var why = h('div', 'st-later');
+          why.appendChild(h('span', '', baht(owed) + ' − ' + baht(less) + ' (มัดจำเกิน)'));
+          box.appendChild(why);
+        }
+        foot.appendChild(box);
+      } else { out.appendChild(card); return; } // shipped / done: no prices or slips
       card.appendChild(foot);
       out.appendChild(card);
     });
@@ -494,7 +516,7 @@
       items.forEach(function (o) {
         rest += restOf(o);
         if (o.payType !== 'Gift') pcs += Number(o.qty) || 0;
-        var row = itemRow(itemName(o), o.qty, { text: o.listName, cls: '' }, '', restOf(o) ? 'ส่วนที่เหลือ ' + baht(restOf(o)) : '');
+        var row = priceRow(o, { tag: o.listName, note: restOf(o) ? 'ส่วนที่เหลือ ' + baht(restOf(o)) : '' });
         card.appendChild(row);
       });
       var foot = h('div', 'st-card-foot');
@@ -503,11 +525,16 @@
       if (bill.fee === null || bill.fee === undefined) {
         foot.appendChild(amountBox('ส่วนที่เหลือ ' + baht(rest) + ' + ค่าส่ง', 'รอร้านแจ้งค่าส่ง'));
       } else {
-        var total = rest + Number(bill.fee);
+        // Credit from an earlier slip (e.g. a cancelled order's deposit) comes off the bill
+        var credit = Math.min(Number(bill.credit) || 0, rest + Number(bill.fee));
+        var total = Math.round((rest + Number(bill.fee) - credit) * 100) / 100;
         var paidSum = paid.reduce(function (s, p) { return s + (Number(p.amount) || 0); }, 0);
         var due = Math.round((total - paidSum) * 100) / 100;
-        foot.appendChild(amountBox('ยอดที่ต้องโอน · ' + pcs + ' ชิ้น (ส่วนที่เหลือ ' + baht(rest) + ' + ค่าส่ง ' + baht(bill.fee) + ')', baht(total)));
-        if (bill.paidMarkAt && !paid.length) {
+        foot.appendChild(amountBox('ยอดที่ต้องโอน · ' + pcs + ' ชิ้น (ส่วนที่เหลือ ' + baht(rest) + ' + ค่าส่ง ' + baht(bill.fee) +
+          (credit > 0 ? ' − มัดจำเกิน ' + baht(credit) : '') + ')', baht(total)));
+        if (total <= 0.009 && !paid.length) {
+          foot.appendChild(h('div', 'st-paid ok', '✓ มัดจำที่โอนเกินมาครอบคลุมบิลนี้แล้ว ไม่ต้องโอนเพิ่ม'));
+        } else if (bill.paidMarkAt && !paid.length) {
           // Paid to the shop another way (cash, …): nothing to send here
           foot.appendChild(h('div', 'st-paid ok', '✓ ร้านได้รับชำระแล้ว'));
         } else if (paid.length && due > 0) {
@@ -774,6 +801,48 @@
     if (name.replace(/^@+/, '').length < 2) { toast('กรุณากรอกชื่อ @ ของคุณ', 'error'); return; }
     lookup(name);
   });
+
+  // ── Side menu: this page, the rounds open for ordering, back to the hub ──
+  var menuLoaded = false;
+  function openMenu(open) {
+    $('sideMenu').classList.toggle('open', open);
+    $('sideMenuOverlay').classList.toggle('open', open);
+    $('stMenuBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (!open) return;
+    var nm = current.name || $('stName').value.trim();
+    $('stMenuUser').hidden = !nm; $('stMenuName').textContent = nm;
+    if (!menuLoaded) { menuLoaded = true; loadMenuLists(); }
+  }
+  function loadMenuLists() {
+    var box = $('sideMenuList');
+    box.appendChild(h('div', 'side-menu-section', 'กำลังโหลด…'));
+    google.script.run.withSuccessHandler(function (r) {
+      var lists = r;
+      if (typeof r === 'string') { try { lists = JSON.parse(r); } catch (e) { lists = []; } }
+      if (!Array.isArray(lists)) lists = (lists && lists.lists) || [];
+      box.textContent = '';
+      var open = lists.filter(function (l) { return l.status === 'Open'; });
+      if (!open.length) { box.appendChild(h('div', 'side-menu-section', 'ตอนนี้ยังไม่มีรายการที่เปิดรับค่ะ')); return; }
+      open.forEach(function (l) {
+        var a = document.createElement('a'); a.className = 'side-menu-item';
+        a.href = 'index.html?list=' + encodeURIComponent(l.sheetId);
+        a.style.textDecoration = 'none';
+        var im = document.createElement('img'); im.className = 'side-menu-item-img'; im.alt = ''; im.loading = 'lazy';
+        im.src = /^https?:\/\//.test(l.image || '') ? (window.cdnThumb ? cdnThumb(l.image, 120) : l.image) : 'img/logo-256.webp';
+        im.onerror = function () { im.onerror = null; im.src = 'img/logo-256.webp'; };
+        a.appendChild(im);
+        var t = h('div', '');
+        t.appendChild(h('div', 'side-menu-item-name', l.name));
+        t.appendChild(h('div', 'sms-open', '● เปิดรับอยู่'));
+        a.appendChild(t);
+        box.appendChild(a);
+      });
+    }).withFailureHandler(function () { box.textContent = ''; box.appendChild(h('div', 'side-menu-section', 'โหลดรายการไม่สำเร็จ')); }).getOrderLists();
+  }
+  $('stMenuBtn').onclick = function () { openMenu(true); };
+  $('stMenuClose').onclick = function () { openMenu(false); };
+  $('sideMenuOverlay').onclick = function () { openMenu(false); };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('sideMenu').classList.contains('open')) openMenu(false); });
 
   // Same name the shop page remembered; ?name= works for shared links
   var start = new URLSearchParams(location.search).get('name') || store('_custName');

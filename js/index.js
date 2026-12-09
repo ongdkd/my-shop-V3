@@ -938,6 +938,12 @@ function renderHubCards(lists){
     html+='<div class="hub-card-footer">'+badge+arrow+'</div></div></div>';
   }
   grid.innerHTML=html;
+  // index.html?list=<id> (from the status page's menu) opens that round straight away
+  var want=new URLSearchParams(location.search).get('list');
+  if(want){
+    try{history.replaceState(null,'',location.pathname);}catch(e){}
+    for(var w=0;w<lists.length;w++) if(lists[w].sheetId===want&&lists[w].status==='Open'){setTimeout(function(){selectOrderList(want);},0);break;}
+  }
   // A closed round says so (and where to check orders) instead of doing nothing
   function closedNote(){showMessage('รอบนี้ปิดรับออเดอร์แล้วค่ะ — ดูสถานะคำสั่งซื้อได้ที่ "เช็คสถานะ / แจ้งโอน"','error');}
   grid.onclick=function(e){var c=e.target.closest('.hub-card');if(!c)return;if(c.classList.contains('closed'))closedNote();else selectOrderList(c.getAttribute('data-shid'));};
@@ -976,7 +982,11 @@ function selectOrderList(sheetId){
   loadGiftBase();
 }
 
-function openSideMenu(){document.getElementById('sideMenu').classList.add('open');document.getElementById('sideMenuOverlay').classList.add('open');renderSideMenuList();}
+function openSideMenu(){
+  // Check status for the name they're ordering under
+  var nm=(document.getElementById('customerName').value||'').trim(), st=document.getElementById('sideMenuStatus');
+  if(st) st.href='status.html'+(nm?'?name='+encodeURIComponent(nm):'');
+  document.getElementById('sideMenu').classList.add('open');document.getElementById('sideMenuOverlay').classList.add('open');renderSideMenuList();}
 function closeSideMenu(){document.getElementById('sideMenu').classList.remove('open');document.getElementById('sideMenuOverlay').classList.remove('open');}
 
 function renderSideMenuList(){

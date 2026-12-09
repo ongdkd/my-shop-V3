@@ -62,6 +62,18 @@ assert.match((await pay('@V', 'REF0000006')).error, /ชำระครบแล
 r = await pay('@V', 'REF0000005', 1, null, 'new address');
 assert.equal(r.addressUpdated, true, 'the same slip still updates the address');
 
+// Ordering more after paying: the ฿30 left over is credit, not a payment for the new order
+await order('@V', 1, false);
+assert.equal(Number((await q(`select public.order_slip_due($1, '@V') d`, [L]))[0].d), 160, 'new order owed in full');
+await checked('REF0000011', 130);
+assert.match((await pay('@V', 'REF0000011')).error, /฿160\.00/, 'the credit does not pay the new order');
+await checked('REF0000012', 160);
+assert.equal((await pay('@V', 'REF0000012')).ok, true, 'a new slip for the new order');
+// …unless the shop marks it paid by hand
+await order('@V', 1, false);
+await q(`update public.orders set status='ชำระแล้ว' where list_id=$1 and customer='@V' and created_at=(select max(created_at) from public.orders where customer='@V')`, [L]);
+assert.equal(Number((await q(`select public.order_slip_due($1, '@V') d`, [L]))[0].d), 0, 'marked paid by hand');
+
 // Bill: deposit ฿50 paid when ordering; the bill asks the rest ฿110 + fee ฿40 = ฿150
 await order('@W', 1, true);
 await checked('REF0000007', 50);
@@ -70,7 +82,11 @@ const [{ id: B }] = await q(`insert into public.deliveries(customer, fee, sent_a
 await q(`update public.orders set delivery_id=$1 where list_id=$2 and customer='@W'`, [B, L]);
 await checked('REF0000008', 140);
 assert.match((await pay('@W', 'REF0000008', 1, B)).error, /฿150\.00/, 'bill: rest + fee');
-await checked('REF0000009', 150);
+// credit taken off the bill: ฿150 − ฿20 = ฿130
+await q(`update public.deliveries set credit=20 where id=$1`, [B]);
+await checked('REF0000013', 120);
+assert.match((await pay('@W', 'REF0000013', 1, B)).error, /฿130\.00/, 'bill: rest + fee − credit');
+await checked('REF0000009', 130);
 assert.equal((await pay('@W', 'REF0000009', 1, B)).ok, true);
 
 // Switched off: slips go through as before

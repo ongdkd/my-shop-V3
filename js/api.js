@@ -1517,7 +1517,7 @@
           return { id: d.id, customer: d.customer, fee: d.fee === null ? null : num(d.fee), createdAt: d.created_at, sentAt: d.sent_at || '',
             courier: d.courier || '', tracking: d.tracking || '', ishipStatus: d.iship_status_text || '', ishipStatusAt: d.iship_status_at || '',
             ishipCode: d.iship_status || '', deliveredAt: d.delivered_at || '', holdAt: d.hold_at || '',
-            paidMarkAt: d.paid_mark_at || '' };
+            paidMarkAt: d.paid_mark_at || '', credit: num(d.credit) };
         }) });
       } catch (e) { return e.__json || err(e.message || e); }
     },
@@ -1611,15 +1611,42 @@
 
     // send = true shows the bill to the customer (its items move to tab 3
     // "pay the rest / delivery fee"); false takes it back to a draft
-    adminSendDelivery: async function (deliveryId, send) {
+    // credit: the customer's leftover slip money taken off this bill (0 when taken back)
+    adminSendDelivery: async function (deliveryId, send, credit) {
       try {
         requireSb(); await requireAdmin();
-        var q = sb.from('deliveries').update({ sent_at: send ? new Date().toISOString() : null }).eq('id', deliveryId);
-        if (send) q = q.not('fee', 'is', null); // a bill goes out with its delivery fee
-        var r = await q.select('id,sent_at');
+        var c = send ? Math.max(0, Math.round((Number(credit) || 0) * 100) / 100) : 0;
+        function run(withCredit) {
+          var patch = { sent_at: send ? new Date().toISOString() : null };
+          if (withCredit) patch.credit = c;
+          var q = sb.from('deliveries').update(patch).eq('id', deliveryId);
+          if (send) q = q.not('fee', 'is', null); // a bill goes out with its delivery fee
+          return q.select('id,sent_at');
+        }
+        var r = await run(true);
+        // Before 2026-12-10-slip-credit.sql there is no credit column
+        if (r.error && /credit/.test(r.error.message || '')) {
+          if (c > 0) return err('รันไฟล์ supabase/migrations/2026-12-10-slip-credit.sql ใน SQL Editor ก่อน เพื่อหักเครดิตในบิล');
+          r = await run(false);
+        }
         if (r.error) return err(r.error.message);
         if (!r.data || !r.data.length) return err(send ? 'ใส่ค่าส่งก่อนส่งบิล' : 'ไม่พบบิลนี้ (อาจถูกลบไปแล้ว)');
-        return ok({ sentAt: r.data[0].sent_at || '' });
+        return ok({ sentAt: r.data[0].sent_at || '', credit: c });
+      } catch (e) { return e.__json || err(e.message || e); }
+    },
+
+    // Take credit off a bill that was already sent (before credit existed)
+    adminSetBillCredit: async function (deliveryId, credit) {
+      try {
+        requireSb(); await requireAdmin();
+        var c = Math.max(0, Math.round((Number(credit) || 0) * 100) / 100);
+        var r = await sb.from('deliveries').update({ credit: c }).eq('id', deliveryId).select('id,credit');
+        if (r.error) {
+          if (/credit/.test(r.error.message || '')) return err('รันไฟล์ supabase/migrations/2026-12-10-slip-credit.sql ใน SQL Editor ก่อน');
+          return err(r.error.message);
+        }
+        if (!r.data || !r.data.length) return err('ไม่พบบิลนี้');
+        return ok({ credit: num(r.data[0].credit) });
       } catch (e) { return e.__json || err(e.message || e); }
     },
 

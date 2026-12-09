@@ -49,6 +49,16 @@ html, body { height: 100%; font-family: var(--font); background: var(--bg); colo
 .side-menu-header { display: flex; align-items: center; justify-content: space-between; padding: 20px; background: var(--primary); color: #fff; font-weight: 700; font-size: 0.95rem; }
 .side-menu-close { background: rgba(255,255,255,0.2); color: #fff; border: none; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; }
 .side-menu-list { flex: 1; overflow-y: auto; padding: 8px 0; }
+.side-menu-status { display: flex; align-items: center; gap: 12px; margin: 12px 14px 4px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--primary-light); border: 1.5px solid var(--primary-light); color: var(--text); text-decoration: none; font-family: var(--font); transition: border-color 0.15s; }
+.side-menu-status:hover { border-color: var(--primary); }
+.side-menu-status.active { border-color: var(--primary); }
+.side-menu-status > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.side-menu-status strong { font-size: 0.88rem; color: var(--primary); }
+.side-menu-status small { font-size: 0.72rem; color: var(--text-2); }
+.sms-icon { font-size: 1.3rem; flex: none; }
+.sms-chev { color: var(--primary); font-size: 1.3rem; flex: none; }
+.side-menu-section { padding: 12px 20px 4px; font-size: 0.74rem; font-weight: 700; color: var(--text-3); }
+a.side-menu-back-btn { display: block; text-align: center; text-decoration: none; }
 .side-menu-item { display: flex; align-items: center; gap: 12px; padding: 12px 20px; cursor: pointer; border: none; background: none; width: 100%; text-align: left; color: var(--text); transition: background 0.15s; font-family: var(--font); }
 .side-menu-item:hover { background: var(--primary-light); }
 .side-menu-item.active { background: var(--primary-light); color: var(--primary); }

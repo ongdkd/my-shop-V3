@@ -2473,6 +2473,41 @@ function buildOrdersControls(onChange) {
 //      · ราฟาเอล ซองจดหมาย   5 ชิ้น · ¥100 · ฿750
 // "Product (Variant)" orders are grouped under their product; most pieces first.
 // The copy button writes tab-separated rows that paste into Sheets/Excel as columns.
+// Products of each list, in their order, for the sales summary (loaded once per list)
+var _sumProducts = {};
+function sumProductRank(groups) {
+  var need = {};
+  groups.forEach(function(g) { if (g.listId && !_sumProducts[g.listId]) need[g.listId] = true; });
+  Object.keys(need).forEach(function(id) {
+    _sumProducts[id] = { loading: true, list: [] };
+    apiCall('adminGetProducts', id).then(function(r) {
+      _sumProducts[id] = { list: r.status === 'Success' ? r.products || [] : [] };
+      if (r.status === 'Success' && currentPanel === 'orders' && _ordView === 'items' && _ordLast && document.body.contains(_ordLast.holder)) {
+        renderOrdersTable(_ordLast.orders, _ordLast.holder, _ordLast.isAllView);
+      }
+    });
+  });
+  var listAt = {};
+  allLists.forEach(function(l, i) { listAt[l.sheetId] = i; });
+  function idx(g) {
+    var ps = (_sumProducts[g.listId] || {}).list || [];
+    for (var i = 0; i < ps.length; i++) if (String(ps[i].name || '').trim() === g.name) return i;
+    return -1;
+  }
+  return {
+    of: function(g) {
+      var i = idx(g);
+      return i === -1 ? 1e9 : (listAt[g.listId] || 0) * 10000 + i;
+    },
+    opt: function(g, name) {
+      var i = idx(g); if (i === -1) return 1e9;
+      var p = _sumProducts[g.listId].list[i];
+      var opts = String(p.options || '').split(',').map(function(x) { return x.split(':')[0].trim(); });
+      var at = opts.indexOf(name);
+      return at === -1 ? 1e9 : at;
+    }
+  };
+}
 function buildItemSummary(orders) {
   function lineYuan(o) { return Number(o.totalYuan) || (Number(o.yuan) || 0) * (Number(o.qty) || 0); }
   function lineFull(o) { return Number(o.totalFull) || (Number(o.fullPrice) || 0) * (Number(o.qty) || 0); }
@@ -2497,18 +2532,21 @@ function buildItemSummary(orders) {
     var m = label.match(/^(.*) \(([^()]*)\)$/);
     if (m) { base = m[1].trim(); variant = m[2].split(':')[0].trim(); }
     var g = groups[base];
-    if (!g) { g = groups[base] = bucket(base); g.variants = {}; list.push(g); }
+    if (!g) { g = groups[base] = bucket(base); g.variants = {}; g.listId = o.listId; list.push(g); }
     add(g, o);
     if (variant) add(g.variants[variant] || (g.variants[variant] = bucket(variant)), o);
   });
-  list.sort(function(a, b) { return b.qty - a.qty || b.full - a.full; });
+  // Same order as the products in the list (then the list's options); gifts and products
+  // no longer in the list come after, most sold first
+  var rank = sumProductRank(list);
+  list.sort(function(a, b) { return rank.of(a) - rank.of(b) || b.qty - a.qty || b.full - a.full; });
 
   var wrap = div('isum'); wrap.id = 'ordersDataTable';
   var grid = div('isum-grid'); wrap.appendChild(grid);
   var sumQty = 0, sumYuan = 0, sumFull = 0;
   list.forEach(function(g, i) {
     sumQty += g.qty; sumYuan += g.yuan; sumFull += g.full;
-    var vs = Object.keys(g.variants).map(function(k) { return g.variants[k]; }).sort(function(a, b) { return b.qty - a.qty; });
+    var vs = Object.keys(g.variants).map(function(k) { return g.variants[k]; }).sort(function(a, b) { return rank.opt(g, a.name) - rank.opt(g, b.name) || b.qty - a.qty; });
     var row = div('isum-row');
     row.setAttribute('data-search', (g.name + ' ' + vs.map(function(v) { return v.name; }).join(' ') + ' ' + tagSearchWords(g.name, '')).toLowerCase());
     var top = div('isum-top');
@@ -2826,7 +2864,18 @@ function renderOrdersTable(orders, holder, isAllView) {
   }
   // Paid or not, per order: slips pay oldest first (js/paid.js); marked paid / arrived /
   // billed / shipped counts too. POS sales are paid at the till.
-  var paidSet = null;
+  var paidSet = null, creditSet = null;
+  // Leftover slip money for one customer in one round, until it goes on a delivery bill
+  function creditChip(o0, items) {
+    if (!window.Paid || !_ordPayments) return null;
+    if (!creditSet) creditSet = Paid.state((_ordLast && _ordLast.orders) || [], _ordPayments).credit;
+    var c = creditSet[o0.listId + '|' + Paid.key(o0.customer)] || 0;
+    if (c <= 0 || items.some(function(o) { return o.deliveryId; })) return null;
+    var ch = document.createElement('span'); ch.className = 'ocard-credit';
+    ch.textContent = 'เครดิต ' + baht(c);
+    ch.title = 'เงินที่โอนเกินมา (เช่น มัดจำของออเดอร์ที่ยกเลิก) — หักจากบิลส่วนที่เหลือ + ค่าส่งให้อัตโนมัติเมื่อส่งบิล';
+    return ch;
+  }
   function orderPaid(o) {
     if (!paidSet) paidSet = window.Paid ? Paid.paidOrders((_ordLast && _ordLast.orders) || [], _ordPayments) : {};
     return !!(paidSet[o.id] || PAID_RE.test(o.status || '') || o.shippedAt || o.deliveryId);
@@ -2895,12 +2944,13 @@ function renderOrdersTable(orders, holder, isAllView) {
 
     var items = div('ocard-items');
     g.items.forEach(function(o) {
-      var isDep = o.payType === 'Deposit', isGift = o.payType === 'Gift';
-      sum += Number(o.total) || 0;
-      if (isGift) gifts += Number(o.qty) || 0;
-      else { pcs += Number(o.qty) || 0; lines++; fullSum += Math.max(Number(o.totalFull) || 0, Number(o.total) || 0); }
+      var isDep = o.payType === 'Deposit', isGift = o.payType === 'Gift', live = o.status !== 'ยกเลิก';
+      // cancelled lines stay listed (crossed out) but count for nothing
+      if (live) sum += Number(o.total) || 0;
+      if (isGift) { if (live) gifts += Number(o.qty) || 0; }
+      else if (live) { pcs += Number(o.qty) || 0; lines++; fullSum += Math.max(Number(o.totalFull) || 0, Number(o.total) || 0); }
       if (isDep) anyDep = true;
-      if (isDep && Number(o.totalFull) > Number(o.total)) owed += Number(o.totalFull) - Number(o.total);
+      if (live && isDep && Number(o.totalFull) > Number(o.total)) owed += Number(o.totalFull) - Number(o.total);
       var it = div('oitem');
       if (!isAllView) {
         var sel = document.createElement('input'); sel.type = 'checkbox'; sel.className = 'order-sel';
@@ -2941,6 +2991,7 @@ function renderOrdersTable(orders, holder, isAllView) {
     var foot = div('ocard-foot');
     var cnt = div('ocard-count'); cnt.textContent = lines + ' รายการ · ' + pcs + ' ชิ้น' + (gifts ? ' · ของแถม ' + gifts : ''); foot.appendChild(cnt);
     if (owed > 0) { var ow = div('ocard-owed'); ow.textContent = 'ค้าง ' + baht(owed); ow.title = 'ส่วนที่เหลือของสินค้ามัดจำ (ชำระเมื่อของถึงไทย)'; foot.appendChild(ow); }
+    if (!g.inBox) { var cr1 = creditChip(o0, g.items); if (cr1) foot.appendChild(cr1); }
     var tot = div('ocard-total');
     tot.innerHTML = (anyDep ? 'มัดจำ' : 'รวม') + ' <strong>' + escapeHtml(baht(sum)) + '</strong>' +
       (anyDep && fullSum > sum ? '<small class="ocard-full">ยอดเต็ม ' + escapeHtml(baht(fullSum)) + '</small>' : '');
@@ -2999,8 +3050,10 @@ function renderOrdersTable(orders, holder, isAllView) {
   }
   function drawBox(b) {
     if (b.length === 1) return drawCard(b[0]);
+    b.forEach(function(g) { g.inBox = true; });
     var box = div('ogroup'), o0 = b[0].first, total = 0, owed = 0, dep = false;
     b.forEach(function(g) { g.items.forEach(function(o) {
+      if (o.status === 'ยกเลิก') return; // cancelled: not owed, not paid for
       total += Number(o.total) || 0; if (o.payType === 'Deposit') dep = true;
       // same as each card's ค้างชำระ: the rest of deposit items
       if (o.payType === 'Deposit' && Number(o.totalFull) > Number(o.total)) owed += Number(o.totalFull) - Number(o.total);
@@ -3011,6 +3064,7 @@ function renderOrdersTable(orders, holder, isAllView) {
     info.textContent = b.length + ' ออเดอร์' + (isAllView && o0.shopName ? ' · ' + o0.shopName : '') + ' · ' + (dep ? 'มัดจำ ' : 'รวม ') + baht(total);
     head.appendChild(info);
     if (owed > 0) { var ow = document.createElement('span'); ow.className = 'ogroup-owed'; ow.textContent = 'ค้าง ' + baht(owed); head.appendChild(ow); }
+    var cr = creditChip(o0, [].concat.apply([], b.map(function(g) { return g.items; }))); if (cr) head.appendChild(cr);
     box.appendChild(head);
     b.forEach(function(g) { box.appendChild(drawCard(g)); });
     return box;
@@ -3329,8 +3383,8 @@ function openAddItemsModal(o0, bill) {
   if (billNos.indexOf(bill) === -1) billNos.push(bill);
   openModal('&#x2B; เพิ่มสินค้าให้ลูกค้า', '<div class="addi" id="addiBody">' + '<div class="state-loading"><div class="spinner"></div> กำลังโหลดสินค้า...</div></div>', saveAdd, 'เพิ่มสินค้า');
   el('modalSave').disabled = true;
-  var picks = {}; // key → { id, option, deposit, qty, price }
-  var products = [];
+  var picks = {}; // 'productId|option' → { id, p, option, qty }
+  var products = [], depOf = {};
   apiCall('adminGetProducts', listId).then(function(res) {
     var body = el('addiBody'); if (!body) return;
     if (res.status !== 'Success') { body.innerHTML = ''; body.appendChild(div('disc-err', escapeHtml(res.message || 'โหลดสินค้าไม่สำเร็จ'))); return; }
@@ -3346,60 +3400,160 @@ function openAddItemsModal(o0, bill) {
     }
     body.appendChild(top);
     body.appendChild(div('addi-note', 'ของแถมจะนับรวมกับสินค้าเดิมในบิลที่เลือก · ลูกค้าโอนเพิ่มจากหน้าเช็คสถานะได้เหมือนเดิม'));
-    var search = document.createElement('input'); search.type = 'search'; search.className = 'addi-search'; search.placeholder = 'ค้นหาสินค้า…';
+    var search = document.createElement('input'); search.type = 'search'; search.className = 'addi-search'; search.placeholder = 'ค้นหาสินค้า / ตัวละคร / ตัวเลือก…';
     body.appendChild(search);
+    var tagBar = div('addi-tags'); body.appendChild(tagBar);
     var list = div('addi-list'); body.appendChild(list);
+    var picked = div('addi-picked'); body.appendChild(picked);
     var sumEl = div('addi-sum'); body.appendChild(sumEl);
     body.appendChild(div('disc-err', '')); body.lastChild.id = 'addiErr';
+    // Pay the deposit by default when this customer already pays deposits in this round
+    var depDefault = mine.some(function(o) { return o.payType === 'Deposit'; });
+    var round = o0.shopName || selectedSheetName || '';
+    function shortName(n) {
+      n = String(n || '');
+      return round && n.indexOf(round + ' - ') === 0 ? n.slice(round.length + 3) : n;
+    }
+    var qtyEls = {}; // pick key → [qty span, line]
+    function priceOf(p) { return depOf[p.id] ? Number(p.deposit) : Number(p.price); }
     function refresh() {
       var n = 0, total = 0;
-      Object.keys(picks).forEach(function(k) { var x = picks[k]; if (x.qty > 0) { n += x.qty; total += x.qty * x.price; } });
+      picked.innerHTML = '';
+      Object.keys(picks).forEach(function(k) {
+        var x = picks[k]; if (!(x.qty > 0)) return;
+        n += x.qty; total += x.qty * priceOf(x.p);
+        var chip = document.createElement('button'); chip.type = 'button'; chip.className = 'addi-chip';
+        chip.textContent = shortName(x.p.name) + (x.option ? ' (' + x.option.split(':')[0] + ')' : '') + ' ×' + x.qty;
+        chip.title = 'กดเพื่อลดทีละ 1';
+        chip.onclick = function() { setQty(k, x.p, x.option, x.qty - 1); };
+        picked.appendChild(chip);
+      });
+      picked.hidden = !n;
       sumEl.textContent = n ? 'เพิ่ม ' + n + ' ชิ้น · ' + baht(total) : 'ยังไม่ได้เลือกสินค้า';
       el('modalSave').disabled = !n;
     }
-    products.forEach(function(p) {
-      var opts = String(p.options || '').split(',').map(function(s) { return s.trim(); }).filter(Boolean);
-      var row = div('addi-row'); row.setAttribute('data-q', String(p.name || '').toLowerCase());
-      var info = div('addi-info');
-      var nm = document.createElement('div'); nm.className = 'addi-name'; nm.textContent = p.name; info.appendChild(nm);
-      var meta = document.createElement('div'); meta.className = 'addi-meta';
-      meta.textContent = baht(p.price) + (Number(p.deposit) > 0 ? ' · มัดจำ ' + baht(p.deposit) : '') + (p.remaining !== null && p.remaining !== undefined && p.remaining !== '' ? ' · เหลือ ' + p.remaining : '') + (p.status !== 'Open' ? ' · ปิดขาย' : '');
-      info.appendChild(meta);
-      var optSel = null, depCk = null;
-      if (opts.length) {
-        optSel = document.createElement('select'); optSel.className = 'addi-opt';
-        opts.forEach(function(o) { var op = document.createElement('option'); op.value = o; op.textContent = o.split(':')[0]; optSel.appendChild(op); });
-        info.appendChild(optSel);
-      }
-      if (Number(p.deposit) > 0) {
-        var dl = document.createElement('label'); dl.className = 'addi-dep';
-        depCk = document.createElement('input'); depCk.type = 'checkbox';
-        dl.appendChild(depCk); dl.appendChild(document.createTextNode(' จ่ายมัดจำ'));
-        info.appendChild(dl);
-      }
-      row.appendChild(info);
+    function setQty(k, p, option, q) {
+      var x = picks[k] || (picks[k] = { id: p.id, p: p, option: option, qty: 0 });
+      x.qty = Math.max(0, Math.min(100, q));
+      var e = qtyEls[k];
+      if (e) { e[0].textContent = x.qty; e[1].classList.toggle('on', x.qty > 0); }
+      var row = e && e[1].closest('.addi-row');
+      if (row) row.classList.toggle('on', !!row.querySelector('.addi-line.on'));
+      refresh();
+    }
+    function stepper(k, p, option, line) {
       var step = div('addi-step');
       var minus = makeBtn('pstep', '&#x2212;'), qty = document.createElement('span'), plus = makeBtn('pstep', '+');
       minus.type = plus.type = 'button'; qty.className = 'addi-qty'; qty.textContent = '0';
-      function keyNow() { return p.id + '|' + (optSel ? optSel.value : '') + '|' + (depCk && depCk.checked ? 'd' : 'f'); }
-      function set(delta) {
-        var k = keyNow(), x = picks[k] || (picks[k] = { id: p.id, option: optSel ? optSel.value : '', deposit: !!(depCk && depCk.checked), qty: 0, price: depCk && depCk.checked ? Number(p.deposit) : Number(p.price) });
-        x.qty = Math.max(0, Math.min(100, x.qty + delta));
-        qty.textContent = x.qty; row.classList.toggle('on', x.qty > 0); refresh();
-      }
-      minus.onclick = function() { set(-1); }; plus.onclick = function() { set(1); };
-      var show = function() { var x = picks[keyNow()]; qty.textContent = x ? x.qty : 0; };
-      if (optSel) optSel.onchange = show; if (depCk) depCk.onchange = show;
+      minus.setAttribute('aria-label', 'ลด'); plus.setAttribute('aria-label', 'เพิ่ม');
+      minus.onclick = function(ev) { ev.stopPropagation(); setQty(k, p, option, ((picks[k] || {}).qty || 0) - 1); };
+      plus.onclick = function(ev) { ev.stopPropagation(); setQty(k, p, option, ((picks[k] || {}).qty || 0) + 1); };
+      qtyEls[k] = [qty, line];
       step.appendChild(minus); step.appendChild(qty); step.appendChild(plus);
-      row.appendChild(step);
+      return step;
+    }
+    function thumb(src, alt) {
+      var t = div('addi-img');
+      if (src) { var im = document.createElement('img'); im.src = src; im.alt = alt || ''; im.loading = 'lazy'; im.onerror = function() { t.textContent = '🛍️'; }; t.appendChild(im); }
+      else t.textContent = '🛍️';
+      return t;
+    }
+    var tagCount = {}, rowTags = [];
+    products.forEach(function(p) {
+      var opts = String(p.options || '').split(',').map(function(s) { return s.trim(); }).filter(Boolean);
+      var details = p.optionDetails || [];
+      var tags = itemTags(String(p.name || '') + ' ' + opts.join(' '), listId), keys = [];
+      ['char', 'type'].forEach(function(kind) { (tags[kind] || []).forEach(function(t) { var key = kind + ':' + t; keys.push(key); tagCount[key] = (tagCount[key] || 0) + 1; }); });
+      var row = div('addi-row' + (p.status !== 'Open' ? ' closed' : ''));
+      row.setAttribute('data-q', (String(p.name || '') + ' ' + opts.join(' ') + ' ' + tagSearchWords(String(p.name || ''), listId)).toLowerCase());
+      row.setAttribute('data-tags', '|' + keys.join('|') + '|');
+      rowTags.push(row);
+      var head = div('addi-head');
+      head.appendChild(thumb(p.image, p.name));
+      var info = div('addi-info');
+      var nm = document.createElement('div'); nm.className = 'addi-name'; nm.textContent = shortName(p.name); nm.title = p.name; info.appendChild(nm);
+      var meta = document.createElement('div'); meta.className = 'addi-meta';
+      meta.textContent = (p.remaining !== null && p.remaining !== undefined && p.remaining !== '' ? 'เหลือ ' + p.remaining : '') + (p.status !== 'Open' ? (p.remaining !== null && p.remaining !== undefined && p.remaining !== '' ? ' · ' : '') + 'ปิดขาย' : '');
+      if (meta.textContent) info.appendChild(meta);
+      // Price: full / deposit as two buttons (one tap, no tiny checkbox)
+      depOf[p.id] = depDefault && Number(p.deposit) > 0;
+      if (Number(p.deposit) > 0) {
+        var seg = div('addi-pay');
+        [[false, 'ราคาเต็ม ' + baht(p.price)], [true, 'มัดจำ ' + baht(p.deposit)]].forEach(function(o) {
+          var bt = document.createElement('button'); bt.type = 'button'; bt.textContent = o[1];
+          bt.setAttribute('aria-pressed', depOf[p.id] === o[0] ? 'true' : 'false');
+          bt.onclick = function(ev) {
+            ev.stopPropagation(); // the row itself adds one
+            depOf[p.id] = o[0];
+            seg.querySelectorAll('button').forEach(function(x) { x.setAttribute('aria-pressed', x === bt ? 'true' : 'false'); });
+            refresh();
+          };
+          seg.appendChild(bt);
+        });
+        info.appendChild(seg);
+      } else {
+        var pr = document.createElement('div'); pr.className = 'addi-price'; pr.textContent = baht(p.price); info.appendChild(pr);
+      }
+      head.appendChild(info);
+      row.appendChild(head);
+      if (!opts.length) {
+        var k0 = p.id + '|';
+        head.appendChild(stepper(k0, p, '', row));
+        head.classList.add('addi-line');
+        qtyEls[k0][1] = head;
+        head.onclick = function() { setQty(k0, p, '', ((picks[k0] || {}).qty || 0) + 1); };
+      } else {
+        // Every option on its own line with its own photo and count
+        var lines = div('addi-lines');
+        opts.forEach(function(op) {
+          var label = op.split(':')[0].trim(), k = p.id + '|' + op;
+          var d = details.filter(function(x) { return x.name === label || x.name === op; })[0] || {};
+          var line = div('addi-line addi-optline');
+          if (d.image) line.appendChild(thumb(d.image, label));
+          var ln = document.createElement('span'); ln.className = 'addi-optname'; ln.textContent = label; line.appendChild(ln);
+          if (d.remaining !== null && d.remaining !== undefined) { var lr = document.createElement('small'); lr.textContent = 'เหลือ ' + d.remaining; line.appendChild(lr); }
+          line.appendChild(stepper(k, p, op, line));
+          line.onclick = function() { setQty(k, p, op, ((picks[k] || {}).qty || 0) + 1); };
+          lines.appendChild(line);
+        });
+        row.appendChild(lines);
+      }
       list.appendChild(row);
     });
-    search.oninput = function() { var t = search.value.trim().toLowerCase(); list.querySelectorAll('.addi-row').forEach(function(r) { r.hidden = t && r.getAttribute('data-q').indexOf(t) === -1; }); };
+    // Tag chips: characters first, then item types (a tag every product has filters nothing)
+    var activeTag = '';
+    var chips = Object.keys(tagCount).filter(function(c) { return tagCount[c] < products.length; }).sort(function(x, y) {
+      var kx = x.indexOf('char:') === 0 ? 0 : 1, ky = y.indexOf('char:') === 0 ? 0 : 1;
+      return kx - ky || tagCount[y] - tagCount[x];
+    }).slice(0, 30);
+    function filter() {
+      var t = search.value.trim().toLowerCase();
+      rowTags.forEach(function(r) {
+        r.hidden = (t && r.getAttribute('data-q').indexOf(t) === -1) || (activeTag && r.getAttribute('data-tags').indexOf('|' + activeTag + '|') === -1);
+      });
+    }
+    if (chips.length >= 2) {
+      [''].concat(chips).forEach(function(key) {
+        var bt = document.createElement('button'); bt.type = 'button';
+        bt.className = 'tag-filter-chip' + (key ? ' tag-' + key.slice(0, key.indexOf(':')) : '');
+        bt.textContent = key ? key.slice(key.indexOf(':') + 1) : 'ทั้งหมด';
+        if (key) { var sm = document.createElement('small'); sm.textContent = tagCount[key]; bt.appendChild(sm); }
+        bt.setAttribute('aria-pressed', key === activeTag ? 'true' : 'false');
+        bt.onclick = function() {
+          activeTag = activeTag === key ? '' : key;
+          tagBar.querySelectorAll('button').forEach(function(x, i) { x.setAttribute('aria-pressed', (i === 0 ? '' : chips[i - 1]) === activeTag ? 'true' : 'false'); });
+          filter();
+        };
+        tagBar.appendChild(bt);
+      });
+    } else tagBar.hidden = true;
+    search.oninput = filter;
     refresh();
+    setTimeout(function() { search.focus(); }, 50);
   });
   function saveAdd() {
     var items = Object.keys(picks).map(function(k) { return picks[k]; }).filter(function(x) { return x.qty > 0; })
-      .map(function(x) { return { id: x.id, quantity: x.qty, isDeposit: x.deposit, selectedOption: x.option }; });
+      .map(function(x) { return { id: x.id, quantity: x.qty, isDeposit: !!depOf[x.id], selectedOption: x.option }; });
     if (!items.length) return;
     var b = el('addiBill') ? Number(el('addiBill').value) : bill;
     el('modalSave').disabled = true; el('addiErr').textContent = '';
@@ -5236,6 +5390,12 @@ function drawStages() {
   B.paidOrder = window.Paid ? Paid.paidOrders(B.orders, B.payments) : {};
   // Marked paid by the shop (no slip) counts the same
   B.deliveries.forEach(function(b) { if (b.paidMarkAt) B.billPaid[b.id] = true; });
+  // Leftover slip money per customer (js/paid.js), and bills its credit already covers
+  B.slipCredit = window.Paid ? Paid.state(B.orders, B.payments).credit : {};
+  B.deliveries.forEach(function(b) {
+    if (b.sentAt && b.fee !== null && Number(b.credit) > 0 &&
+        Number(b.credit) >= billRestOf(B.orders.filter(function(o) { return o.deliveryId === b.id; })) + Number(b.fee) - 0.009) B.billPaid[b.id] = true;
+  });
   var listName = {};
   B.orders.forEach(function(o) { listName[o.listId] = o.shopName; });
   // Order-list filter: narrows every step and its count
@@ -5418,9 +5578,32 @@ function drawStages() {
       var fv = document.createElement('span'); fv.textContent = baht(b.fee); r2.appendChild(fv);
     }
     sum.appendChild(r2);
+    // Leftover slip money comes off: stored when the bill is sent, previewed on a draft
+    var gross = rest + (Number(b.fee) || 0), credit = 0, free = billCreditFree(B, b);
+    if (b.sentAt) credit = Math.min(Number(b.credit) || 0, gross);
+    else if (b.fee !== null) credit = Math.min(free, gross);
+    if (credit > 0) {
+      var rc = div('bill-sum-row credit');
+      rc.appendChild(document.createTextNode(b.sentAt ? 'หักเครดิต' : 'หักเครดิต (เมื่อส่งบิล)'));
+      var cv = document.createElement('span'); cv.textContent = '−' + baht(credit); rc.appendChild(cv);
+      rc.title = 'เงินที่ลูกค้าโอนเกินมาก่อนหน้า เช่น มัดจำของออเดอร์ที่ยกเลิก';
+      sum.appendChild(rc);
+    } else if (b.sentAt && b.fee !== null && free > 0 && !x.pays.length && !b.paidMarkAt) {
+      // Sent before credit existed: take it off now
+      var use = Math.min(free, gross);
+      var ab = makeBtn('btn btn-ghost btn-sm bill-credit-btn', '💰 หักเครดิต ' + escapeHtml(baht(use)), function() {
+        ab.disabled = true;
+        apiCall('adminSetBillCredit', b.id, use).then(function(res) {
+          if (res.status !== 'Success') { ab.disabled = false; toast(res.message || 'หักเครดิตไม่สำเร็จ', 'error'); return; }
+          b.credit = res.credit; toast('หักเครดิต ' + baht(res.credit) + ' แล้ว', 'success'); drawStages();
+        });
+      });
+      ab.type = 'button'; ab.title = 'ลูกค้ามีเงินโอนเกินมา ' + baht(free) + ' — หักจากบิลนี้';
+      sum.appendChild(ab);
+    }
     var r3 = div('bill-sum-row total');
     r3.appendChild(document.createTextNode('ลูกค้าต้องโอน'));
-    var tv = document.createElement('strong'); tv.textContent = b.fee === null ? 'รอใส่ค่าส่ง' : baht(rest + b.fee); r3.appendChild(tv);
+    var tv = document.createElement('strong'); tv.textContent = b.fee === null ? 'รอใส่ค่าส่ง' : baht(Math.max(0, gross - credit)); r3.appendChild(tv);
     sum.appendChild(r3);
     return sum;
   }
@@ -5822,7 +6005,7 @@ function drawStages() {
     var rest = 0, paid = 0;
     x.items.forEach(function(o) { if (o.payType === 'Deposit') rest += Math.max(0, o.totalFull - o.total); });
     x.pays.forEach(function(p) { paid += Number(p.amount) || 0; });
-    return x.pays.length ? Math.round((rest + (Number(x.b.fee) || 0) - paid) * 100) / 100 : 0;
+    return x.pays.length ? Math.round((rest + (Number(x.b.fee) || 0) - (Number(x.b.credit) || 0) - paid) * 100) / 100 : 0;
   }
   function holdBill(b, on) {
     body.classList.add('busy');
@@ -5984,10 +6167,14 @@ function drawStages() {
   }
   function sendBillNow(b, send) {
     body.classList.add('busy');
-    apiCall('adminSendDelivery', b.id, send).then(function(res) {
+    var credit = 0;
+    if (send && b.fee !== null) {
+      credit = Math.min(billCreditFree(B, b), billRestOf(B.orders.filter(function(o) { return o.deliveryId === b.id; })) + Number(b.fee));
+    }
+    apiCall('adminSendDelivery', b.id, send, credit).then(function(res) {
       body.classList.remove('busy');
       if (res.status !== 'Success') { toast(res.message || 'ส่งบิลไม่สำเร็จ', 'error'); return; }
-      b.sentAt = res.sentAt || '';
+      b.sentAt = res.sentAt || ''; b.credit = res.credit || 0;
       toast(send ? 'ส่งบิลแล้ว — รอลูกค้าโอน แล้วบิลจะย้ายไปแท็บ "รอจัดส่ง"' : 'ถอนบิลแล้ว — กลับเป็นบิลร่าง', 'success');
       drawStages();
     });
@@ -6411,11 +6598,23 @@ function openIshipSettings() {
   });
 }
 
-// What's still owed on a bill: the rest of deposit items + fee, minus slips.
+// The rest of a bill's deposit items
+function billRestOf(items) {
+  var rest = 0;
+  items.forEach(function(o) { if (o.payType === 'Deposit' && o.status !== 'ยกเลิก') rest += Math.max(0, (Number(o.totalFull) || 0) - (Number(o.total) || 0)); });
+  return Math.round(rest * 100) / 100;
+}
+// Credit a bill may take: leftover slip money of the rounds its items come from only
+// (js/paid.js), less what other bills of those rounds already took
+function billCreditFree(B, b) {
+  return window.Paid ? Paid.billCredit(B.slipCredit || {}, B.orders, B.deliveries, b.id) : 0;
+}
+
+// What's still owed on a bill: the rest of deposit items + fee, minus credit and slips.
 // Marked paid by the shop (no slip) counts as settled.
 function billOwed(b, x) {
   if (b.paidMarkAt && !x.pays.length) return 0;
-  var due = Number(b.fee) || 0, paid = 0;
+  var due = (Number(b.fee) || 0) - (Number(b.credit) || 0), paid = 0;
   x.items.forEach(function(o) { if (o.payType === 'Deposit') due += Math.max(0, o.totalFull - o.total); });
   x.pays.forEach(function(p) { paid += Number(p.amount) || 0; });
   return Math.round((due - paid) * 100) / 100;
