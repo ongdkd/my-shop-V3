@@ -590,7 +590,9 @@
   async function stockPhotos(ids) {
     var out = [];
     for (var i = 0; i < ids.length; i += 100) {
-      var list = ids.slice(i, i + 100).join(',');
+      // Only real ids go into the filter text (it is built as a string)
+      var list = ids.slice(i, i + 100).filter(function (x) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(x)); }).join(',');
+      if (!list) continue;
       var r = await sb.from('stock_items').select('image').or('id.in.(' + list + '),parent_id.in.(' + list + ')');
       (r.data || []).forEach(function (x) { if (x.image) out.push(x.image); });
     }
@@ -808,6 +810,17 @@
       try {
         requireSb();
         var r = await sb.functions.invoke('verify-slip', { body: { payload: String(payload || '') } });
+        if (r.error || !r.data) return JSON.stringify({ status: 'Error', code: 'service', message: 'ตรวจสลิปไม่ได้ในขณะนี้' });
+        if (!r.data.ok) return JSON.stringify({ status: 'Error', code: r.data.code || 'slip', message: r.data.message || 'สลิปไม่ผ่านการตรวจ' });
+        return ok({ amount: r.data.amount, date: r.data.date, sender: r.data.sender || '', ref: r.data.ref });
+      } catch (e) { return JSON.stringify({ status: 'Error', code: 'service', message: String(e.message || e) }); }
+    },
+
+    // A slip with no bank QR the page can read (e.g. TrueMoney Wallet): SlipOK reads the picture
+    verifySlipImage: async function (dataUrl) {
+      try {
+        requireSb();
+        var r = await sb.functions.invoke('verify-slip', { body: { image: String(dataUrl || '') } });
         if (r.error || !r.data) return JSON.stringify({ status: 'Error', code: 'service', message: 'ตรวจสลิปไม่ได้ในขณะนี้' });
         if (!r.data.ok) return JSON.stringify({ status: 'Error', code: r.data.code || 'slip', message: r.data.message || 'สลิปไม่ผ่านการตรวจ' });
         return ok({ amount: r.data.amount, date: r.data.date, sender: r.data.sender || '', ref: r.data.ref });

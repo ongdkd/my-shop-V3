@@ -575,7 +575,7 @@
     current.listId = target.listId; current.deliveryId = target.deliveryId || '';
     current.slip = ''; current.ref = ''; current.payload = ''; current.due = target.amount || 0;
     $('payForm').reset();
-    $('payAmount').readOnly = false; $('payTime').readOnly = false;
+    $('payAmount').readOnly = true; $('payTime').readOnly = true; // filled from the bill and the bank's slip check, never typed
     $('payTitle').textContent = target.address ? 'ส่งสลิป / ที่อยู่จัดส่ง' : 'ส่งสลิปโอนเงิน';
     $('payList').textContent = target.title + ' · ' + current.name;
     if (target.amount > 0) $('payAmount').value = Math.round(target.amount * 100) / 100;
@@ -674,7 +674,7 @@
     $('paySend').disabled = true;
     // A new slip starts over: the amount and time are open again until it is checked
     current.payload = '';
-    $('payAmount').readOnly = false; $('payTime').readOnly = false;
+    $('payAmount').readOnly = true; $('payTime').readOnly = true; // filled from the bill and the bank's slip check, never typed
     if (current.due > 0) $('payAmount').value = Math.round(current.due * 100) / 100;
     $('payTime').value = localNow();
     $('payRef').textContent = 'กำลังอ่านสลิป...';
@@ -685,10 +685,11 @@
       if (!current.slip) throw new Error('รูปใหญ่เกินไป กรุณาครอปให้เหลือเฉพาะสลิป');
       return readQR(img).then(function (ref) {
         current.ref = ref;
-        $('payRef').textContent = ref ? 'กำลังตรวจสลิปกับธนาคาร...'
-          : '✗ ไม่พบ QR ของสลิป — กรุณาใช้รูปสลิปจากแอปธนาคาร (แคปหน้าจอเต็ม ไม่ครอป QR มุมสลิปออก)';
-        $('payRef').classList.toggle('bad', !ref);
-        return ref ? checkSlip(ref) : null;
+        $('payRef').classList.remove('bad');
+        if (ref) { $('payRef').textContent = 'กำลังตรวจสลิปกับธนาคาร...'; return checkSlip(ref); }
+        // No bank QR the page can read (e.g. TrueMoney Wallet): the shop's checker reads the picture
+        $('payRef').textContent = 'กำลังตรวจสลิป...';
+        return checkSlipImage(current.slip);
       });
     }).catch(function (e) {
       $('payRef').textContent = '';
@@ -732,6 +733,31 @@
       }
       note.textContent = '✓ ตรวจกับธนาคารแล้ว · ' + baht(res.amount) + ' · ' + when + (res.sender ? ' · จาก ' + res.sender : '');
       note.classList.remove('bad');
+    });
+  }
+
+  function checkSlipImage(slip) {
+    return call('verifySlipImage', slip).then(function (res) {
+      if (current.slip !== slip) return; // another slip was picked meanwhile
+      var note = $('payRef');
+      if (res.status !== 'Success') {
+        current.ref = '';
+        note.textContent = res.code === 'slip' ? '✗ ' + res.message
+          : '✗ ไม่พบ QR ของสลิป — กรุณาใช้รูปสลิปจากแอปธนาคารหรือทรูมันนี่ (แคปหน้าจอเต็ม ไม่ครอป QR มุมสลิปออก)';
+        note.classList.add('bad');
+        return;
+      }
+      current.ref = res.ref;
+      $('payAmount').value = Math.round(res.amount * 100) / 100;
+      $('payTime').value = bkkTime(res.date);
+      if (current.due > 0 && res.amount < current.due - 0.01) {
+        current.ref = '';
+        note.textContent = '✗ ยอดในสลิป ' + baht(res.amount) + ' น้อยกว่ายอดที่ต้องโอน ' + baht(current.due) + ' กรุณาโอนให้ครบแล้วส่งสลิปใหม่';
+        note.classList.add('bad');
+        return;
+      }
+      var when = new Date(res.date).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      note.textContent = '✓ ตรวจสลิปแล้ว · ' + baht(res.amount) + ' · ' + when + (res.sender ? ' · จาก ' + res.sender : '');
     });
   }
 

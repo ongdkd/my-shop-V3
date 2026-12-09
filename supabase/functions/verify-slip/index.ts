@@ -1,7 +1,8 @@
 // verify-slip — checks a customer's bank slip with SlipOK (https://slipok.com/api-documentation/)
 // before the status page may send it. The browser reads the slip's QR and sends
 // the QR text here; SlipOK asks the bank and returns the real amount, date and
-// receiver. With log: true SlipOK also refuses a slip not paid to the account
+// receiver. A slip without a bank QR the browser can read (e.g. TrueMoney Wallet)
+// is sent as the picture instead (image: a data: URL), which SlipOK reads itself. With log: true SlipOK also refuses a slip not paid to the account
 // registered for the branch (1014) and remembers slips it has seen (1012).
 // The result is saved in public.slip_checks under the bank reference;
 // customer_submit_payment only accepts a slip saved there that covers what is owed.
@@ -12,6 +13,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const API_KEY = Deno.env.get("SLIPOK_API_KEY") ?? "";
+// New slip checks (sent to SlipOK) allowed per internet address per hour
+const HOURLY_LIMIT = 30; // mobile networks share addresses, so not too low
 const BRANCH = Deno.env.get("SLIPOK_BRANCH_ID") ?? "";
 
 const cors = {
@@ -81,15 +84,25 @@ Deno.serve(async (req) => {
     }
   }
 
-  const payload = String(body.payload ?? "").trim();
-  if (!/^[\x21-\x7e]{8,256}$/.test(payload)) return fail(SLIP_ERRORS[1000]);
+  // QR text, or the slip picture (JPEG/PNG/WEBP data: URL, at most ~700k characters)
+  const image = String(body.image ?? "");
+  let picture: Blob | null = null, payload = String(body.payload ?? "").trim();
+  if (image && !payload) {
+    const m = image.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+    if (!m || image.length > 700_000) return fail("รูปสลิปไม่ถูกต้อง กรุณาเลือกรูปใหม่");
+    const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+    picture = new Blob([bytes], { type: "image/" + m[1] });
+    // The same picture sent again is answered from what was saved
+    const hash = await crypto.subtle.digest("SHA-256", bytes);
+    payload = "img:" + Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  } else if (!/^[\x21-\x7e]{8,256}$/.test(payload)) return fail(SLIP_ERRORS[1000]);
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
   // Checked before (the same slip sent again, e.g. to fix the address): answer from
   // what was saved — no new SlipOK call, no quota used. The database still decides
   // whether this slip may go to this order.
-  const qrRef = slipRef(payload);
+  const qrRef = picture ? "" : slipRef(payload);
   const cols = "bank_ref, amount, paid_at, sender, receiver_ok";
   let prev: { data: any } = qrRef ? await db.from("slip_checks").select(cols).eq("bank_ref", qrRef).maybeSingle() : { data: null };
   if (!prev.data) prev = await db.from("slip_checks").select(cols).eq("payload", payload).limit(1).maybeSingle();
@@ -98,15 +111,31 @@ Deno.serve(async (req) => {
     return reply({ ok: true, ref: p.bank_ref, amount: Number(p.amount), date: new Date(p.paid_at).toISOString(), sender: p.sender || "", cached: true });
   }
 
+  // Each new check costs SlipOK quota: at most HOURLY_LIMIT per internet address an hour
+  // (public.slip_check_hits, 2026-12-10b-slip-check-limit.sql; without it, no limit)
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.headers.get("cf-connecting-ip") || "unknown";
+  const since = new Date(Date.now() - 3600_000).toISOString();
+  const hits = await db.from("slip_check_hits").select("id", { count: "exact", head: true }).eq("ip", ip).gte("at", since);
+  if (!hits.error) {
+    if ((hits.count ?? 0) >= HOURLY_LIMIT) return fail("ตรวจสลิปบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่ หรือติดต่อร้าน");
+    await db.from("slip_check_hits").insert({ ip });
+    // keep the table small
+    await db.from("slip_check_hits").delete().lt("at", new Date(Date.now() - 86_400_000).toISOString());
+  } else console.error("slip_check_hits", hits.error.message);
+
   let j: Record<string, any>;
   try {
-    const r = await fetch(`https://api.slipok.com/api/line/apikey/${encodeURIComponent(BRANCH)}`, {
-      method: "POST",
-      headers: { "x-authorization": API_KEY, "Content-Type": "application/json" },
+    let send: RequestInit;
+    if (picture) {
+      const form = new FormData();
+      form.append("files", picture, "slip." + picture.type.split("/")[1]);
+      form.append("log", "true");
+      send = { method: "POST", headers: { "x-authorization": API_KEY }, body: form };
+    } else {
       // log: SlipOK checks the receiver is the branch's account and catches slips used twice
-      body: JSON.stringify({ data: payload, log: true }),
-      signal: AbortSignal.timeout(20_000),
-    });
+      send = { method: "POST", headers: { "x-authorization": API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ data: payload, log: true }) };
+    }
+    const r = await fetch(`https://api.slipok.com/api/line/apikey/${encodeURIComponent(BRANCH)}`, { ...send, signal: AbortSignal.timeout(30_000) });
     j = await r.json();
   } catch {
     return fail("ตรวจสลิปไม่สำเร็จ (เชื่อมต่อไม่ได้) กรุณาลองใหม่อีกครั้ง", "service");
@@ -125,7 +154,9 @@ Deno.serve(async (req) => {
     return reply({ ok: false, code: "service", slipok: code || null, message: "ตรวจสลิปไม่สำเร็จ กรุณาลองใหม่ หรือติดต่อร้าน" });
   }
 
-  const ref = String(s.transRef ?? "").trim();
+  // Bank references are letters and digits; a wallet's may have dashes, which the database
+  // doesn't take, so only letters and digits are kept
+  const ref = String(s.transRef ?? "").replace(/[^A-Za-z0-9]/g, "");
   const amount = Number(s.amount);
   // transTimestamp is ISO (UTC); older answers only have transDate "yyyyMMdd" + transTime "HH:mm:ss" (Thai time)
   let at = new Date(String(s.transTimestamp ?? ""));

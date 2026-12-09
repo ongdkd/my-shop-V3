@@ -144,3 +144,4 @@ a.st-btn { display: inline-flex; align-items: center; justify-content: center; t
 /* Amount and time come from the bank once the slip is checked */
 .st-field input[readonly] { background: var(--surface-2); color: var(--text-2); }
 .st-card .st-credit { margin: 8px 14px 0; font-size: 0.8rem; }
+#payAmount[readonly], #payTime[readonly] { background: var(--surface-2, #F6F6F8); color: var(--text-2); pointer-events: none; }

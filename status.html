@@ -2,6 +2,9 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
+<!-- Only this site, Supabase and the CDNs below may run scripts; customer pages may only
+     talk to those (inline handlers are still allowed: the pages use them) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src 'self' https://hbboruauvxywsklffmhn.supabase.co wss://hbboruauvxywsklffmhn.supabase.co https://cdn.jsdelivr.net https://unpkg.com https://lottie.host https://images.weserv.nl">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>เช็คสถานะ / แจ้งโอน — Kagayaku Shop</title>
 <link rel="icon" type="image/png" href="img/logo-64.png">
@@ -9,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/index.css?v=20261210a">
-<link rel="stylesheet" href="css/status.css?v=20261210d">
+<link rel="stylesheet" href="css/status.css?v=20261210e">
 <link rel="stylesheet" href="css/theme-pink.css?v=20261102c">
 <script src="js/season.js?v=xmas-intro-2"></script>
 </head>
@@ -87,11 +90,11 @@
     <div class="st-row">
       <label class="st-field">
         <span>ยอดโอน (บาท) *</span>
-        <input type="number" id="payAmount" inputmode="decimal" min="1" step="0.01" required>
+        <input type="number" id="payAmount" inputmode="decimal" min="1" step="0.01" required readonly tabindex="-1">
       </label>
       <label class="st-field">
         <span>เวลาโอน *</span>
-        <input type="datetime-local" id="payTime" required>
+        <input type="datetime-local" id="payTime" required readonly tabindex="-1">
       </label>
     </div>
 
@@ -128,10 +131,10 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous"></script>
 <script src="js/config.js?v=20261031u"></script>
-<script src="js/api.js?v=20261210a"></script>
+<script src="js/api.js?v=20261210c"></script>
 <script src="js/couriers.js?v=20261031a"></script>
 <script src="js/thai-address.js?v=20261031c"></script>
 <script src="js/paid.js?v=20261210b"></script>
-<script src="js/status.js?v=20261210g"></script>
+<script src="js/status.js?v=20261210i"></script>
 </body>
 </html>
