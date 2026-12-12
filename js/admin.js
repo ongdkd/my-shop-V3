@@ -2033,11 +2033,13 @@ function renderOrderLists() {
     if (isHidden) hideBtn.style.cssText = 'color:var(--warning);border-color:var(--warning);';
  
     var editBtn = makeBtn('btn-icon ol-edit', SVG_EDIT); editBtn.title = 'แก้ไข'; editBtn.setAttribute('data-row', item.rowIndex);
+    var dupBtn = makeBtn('btn-icon ol-dup', '&#x1F4C4;'); dupBtn.title = 'เปิดรอบใหม่ (คัดลอกรายการนี้ ไม่รวมคำสั่งซื้อ)'; dupBtn.setAttribute('data-row', item.rowIndex);
+    dupBtn.setAttribute('aria-label', 'เปิดรอบใหม่');
     var delBtn  = makeBtn('btn-icon ol-del',  SVG_TRASH); delBtn.title  = 'ลบ';   delBtn.setAttribute('data-row',  item.rowIndex);
     delBtn.style.cssText = 'color:var(--error);border-color:var(--error);';
  
     if (syncBtn) btnWrap.appendChild(syncBtn);
-    btnWrap.appendChild(hideBtn); btnWrap.appendChild(editBtn); btnWrap.appendChild(delBtn);
+    btnWrap.appendChild(hideBtn); btnWrap.appendChild(dupBtn); btnWrap.appendChild(editBtn); btnWrap.appendChild(delBtn);
     row.appendChild(btnWrap); body.appendChild(row); card.appendChild(body);
     grid.appendChild(card);
   }
@@ -2084,6 +2086,12 @@ function renderOrderLists() {
     if (eb) {
       var row = parseInt(eb.getAttribute('data-row'), 10);
       for (var j = 0; j < allLists.length; j++) { if (allLists[j].rowIndex === row) { editOrderListRow(allLists[j]); break; } }
+      return;
+    }
+    var ub = e.target.closest('.ol-dup');
+    if (ub) {
+      var row = parseInt(ub.getAttribute('data-row'), 10);
+      for (var j = 0; j < allLists.length; j++) { if (allLists[j].rowIndex === row) { duplicateOrderList(allLists[j]); break; } }
       return;
     }
     var db = e.target.closest('.ol-del');
@@ -2257,6 +2265,37 @@ function editOrderListRow(item) {
     });
   }, 'บันทึก');
   el('modal').classList.add('open');
+}
+
+// "Name" → "Name (รอบ 2)"; "Name (รอบ 2)" → "Name (รอบ 3)"
+function nextRoundName(name) {
+  name = String(name || '').trim();
+  var m = name.match(/^(.*?)\s*\(รอบ\s*(\d+)\)$/);
+  return m ? m[1] + ' (รอบ ' + (Number(m[2]) + 1) + ')' : name + ' (รอบ 2)';
+}
+// A new round: same settings, cover, gifts and products; its orders start empty
+function duplicateOrderList(item) {
+  el('modalBody').innerHTML = '';
+  var f = div('modal-field');
+  var lb = document.createElement('label'); lb.textContent = 'ชื่อรอบใหม่'; lb.htmlFor = 'dupName'; f.appendChild(lb);
+  var inp = document.createElement('input'); inp.type = 'text'; inp.id = 'dupName'; inp.value = nextRoundName(item.name); f.appendChild(inp);
+  el('modalBody').appendChild(f);
+  el('modalBody').appendChild(div('addi-note', 'คัดลอกรูปปก คำอธิบาย ของแถม และสินค้าทั้งหมดจาก <strong>' + escapeHtml(item.name) + '</strong> — คำสั่งซื้อและสลิปไม่ถูกคัดลอก รอบใหม่จะเปิดรับทันที · สินค้าที่ดึงจากคลังจะเริ่มที่ 0 ชิ้น (ดึงสต็อกใหม่อีกครั้ง)'));
+  var errEl = div('disc-err', ''); el('modalBody').appendChild(errEl);
+  openModal('&#x1F4C4; เปิดรอบใหม่', '', function() {
+    var name = inp.value.trim();
+    if (!name) { errEl.textContent = 'กรุณากรอกชื่อรายการ'; return; }
+    var save = el('modalSave'); save.disabled = true; save.textContent = 'กำลังคัดลอก...';
+    apiCall('adminDuplicateOrderList', item.rowIndex, name).then(function(res) {
+      save.disabled = false; save.textContent = 'สร้างรอบใหม่';
+      if (res.status !== 'Success') { errEl.textContent = res.message || 'คัดลอกไม่สำเร็จ'; return; }
+      closeModal();
+      toast('สร้าง "' + res.name + '" แล้ว · สินค้า ' + res.products + ' รายการ' + (res.linked ? ' (ดึงสต็อกจากคลังใหม่ ' + res.linked + ' รายการ)' : ''), 'success');
+      loadAllLists(renderOrderLists);
+    });
+  }, 'สร้างรอบใหม่');
+  el('modal').classList.add('open');
+  setTimeout(function() { inp.focus(); inp.select(); }, 50);
 }
 
 function confirmDeleteOrderList(item) {

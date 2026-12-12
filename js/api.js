@@ -1143,6 +1143,45 @@
       } catch (e) { return e.__json || err(e.message || e); }
     },
 
+    // A new round of an existing list: same settings, gifts and products, no orders.
+    // Products linked to warehouse stock are copied unlinked with 0 left (push stock again)
+    // so the same pieces are not sold twice.
+    adminDuplicateOrderList: async function (rowIndex, newName) {
+      try {
+        requireSb(); await requireAdmin();
+        var id = listIdFromRow(rowIndex);
+        if (!id) return err('ไม่พบรายการ กรุณารีเฟรชแล้วลองใหม่');
+        newName = String(newName || '').trim();
+        if (!newName) return err('กรุณากรอกชื่อรายการ');
+        var src = await sb.from('order_lists').select('*').eq('id', id).single();
+        if (src.error) return err(src.error.message);
+        var row = Object.assign({}, src.data);
+        delete row.id; delete row.seq; delete row.created_at;
+        row.name = newName; row.status = 'Open'; row.display = 'Show';
+        var made = await sb.from('order_lists').insert(row).select('id').single();
+        if (made.error) return err(made.error.message);
+        var newId = made.data.id;
+        var prods = await sb.from('products').select('*').eq('list_id', id).order('seq', { ascending: true });
+        if (prods.error) { await sb.from('order_lists').delete().eq('id', newId); return err(prods.error.message); }
+        var linked = 0;
+        var rows = (prods.data || []).map(function (p) {
+          var x = Object.assign({}, p);
+          delete x.id; delete x.seq; delete x.created_at;
+          x.list_id = newId;
+          if (x.source_stock_item_id) {
+            linked++; x.source_stock_item_id = null; x.remaining = 0;
+            if (Array.isArray(x.option_details)) x.option_details = x.option_details.map(function (o) { return Object.assign({}, o, { remaining: o.remaining === null || o.remaining === undefined ? o.remaining : 0 }); });
+          }
+          return x;
+        });
+        for (var i = 0; i < rows.length; i += 200) {
+          var ins = await sb.from('products').insert(rows.slice(i, i + 200));
+          if (ins.error) { await sb.from('order_lists').delete().eq('id', newId); return err('คัดลอกสินค้าไม่สำเร็จ: ' + ins.error.message); }
+        }
+        return ok({ sheetId: newId, name: newName, products: rows.length, linked: linked });
+      } catch (e) { return e.__json || err(e.message || e); }
+    },
+
     refreshOrderListNames: async function () { return ok({ updated: 0 }); },
     adminRefreshOrderListName: async function () { return ok({}); },
 
