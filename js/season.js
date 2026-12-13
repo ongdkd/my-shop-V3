@@ -26,7 +26,7 @@
   }
   var year = d.getFullYear() - (d.getMonth() === 0 ? 1 : 0);
   var key = 'kaga-xmas-intro-' + year, due = false;
-  var page = location.pathname.split('/').pop() || 'index.html';
+  var page = (location.pathname.split('/').pop() || 'index').replace(/\.html$/, '') + '.html'; // /status and /status.html alike
   if (['index.html','status.html','admin.html'].includes(page) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     try {
       var seen = localStorage.getItem(key);

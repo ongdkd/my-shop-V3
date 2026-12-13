@@ -17,7 +17,7 @@
   // left alone: a reload there would empty a customer's cart.
   (function () {
     if (typeof location === 'undefined' || typeof document === 'undefined') return; // not in a browser (tests)
-    if (!/(admin|admin-login|pos)\.html$/.test(location.pathname)) return;
+    if (!/\/(admin|admin-login|pos)(\.html)?$/.test(location.pathname)) return;
     function versions(html) { return (html.match(/\?v=\w+/g) || []).join(','); }
     var mine = versions(Array.prototype.map.call(document.querySelectorAll('script[src],link[href]'), function (n) {
       return n.getAttribute('src') || n.getAttribute('href');

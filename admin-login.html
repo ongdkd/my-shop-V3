@@ -14,6 +14,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Order Hub">
 <title>Admin Login — Order Hub</title>
+<script>
+// Clean address: /status instead of /status.html (GitHub Pages serves both). Not on localhost,
+// where the dev server only knows the .html names.
+if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname))
+  history.replaceState(null, '', location.pathname.replace(/\.html$/, '') + location.search + location.hash);
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -323,7 +329,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous"></script>
 <script src="js/config.js?v=20261031u"></script>
-<script src="js/api.js?v=20261213b"></script>
+<script src="js/api.js?v=20261214a"></script>
 <script>
   var ALL_STATES = ['stateLogin','stateVerifying','stateLocked','stateSuccess'];
 

@@ -7,6 +7,12 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src 'self' https://hbboruauvxywsklffmhn.supabase.co wss://hbboruauvxywsklffmhn.supabase.co https://cdn.jsdelivr.net https://images.weserv.nl">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>เช็คสถานะ / แจ้งโอน — Kagayaku Shop</title>
+<script>
+// Clean address: /status instead of /status.html (GitHub Pages serves both). Not on localhost,
+// where the dev server only knows the .html names.
+if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname))
+  history.replaceState(null, '', location.pathname.replace(/\.html$/, '') + location.search + location.hash);
+</script>
 <link rel="icon" type="image/png" href="img/logo-64.png">
 <link rel="apple-touch-icon" href="img/logo-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,7 +20,7 @@
 <link rel="stylesheet" href="css/index.css?v=20261213b">
 <link rel="stylesheet" href="css/status.css?v=20261210e">
 <link rel="stylesheet" href="css/theme-pink.css?v=20261102c">
-<script src="js/season.js?v=xmas-intro-2"></script>
+<script src="js/season.js?v=xmas-intro-3"></script>
 </head>
 <body>
 <main class="st-page">
@@ -131,7 +137,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous"></script>
 <script src="js/config.js?v=20261031u"></script>
-<script src="js/api.js?v=20261213b"></script>
+<script src="js/api.js?v=20261214a"></script>
 <script src="js/couriers.js?v=20261031a"></script>
 <script src="js/thai-address.js?v=20261031c"></script>
 <script src="js/paid.js?v=20261210b"></script>
