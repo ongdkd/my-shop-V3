@@ -1020,6 +1020,8 @@ a.ocard-phone{text-decoration:underline;text-decoration-color:var(--border-stron
 .pay-kind.deposit{background:#FFF4DB;color:#8B5E00;border-color:transparent;}
 .pay-kind.full{background:var(--primary-light);color:var(--primary);border-color:transparent;}
 .pay-kind.balance{background:#E3F8F0;color:#007A5A;border-color:transparent;}
+.pay-kind.unchecked{background:#FDECEC;color:#B42318;border-color:#F5C2C0;cursor:pointer;font-family:inherit;line-height:1.5;}
+.pay-kind.unchecked:hover{background:#FAD7D5;}
 .ord-seg.ord-seg-3{grid-template-columns:repeat(3,minmax(0,1fr));}
 @media(max-width:560px){.ord-seg.ord-seg-3{grid-template-columns:1fr;}}
 

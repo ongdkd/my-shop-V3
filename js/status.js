@@ -717,6 +717,7 @@
       if (res.status === 'Success') slipChecked[payload] = res;
       if (current.ref !== ref) return; // another slip was picked meanwhile
       var note = $('payRef');
+      if (res.code === 'unchecked') return uncheckedSlip(res);
       if (res.status !== 'Success') {
         if (res.code === 'slip') { current.ref = ''; note.textContent = '✗ ' + res.message; note.classList.add('bad'); }
         else { note.textContent = '✓ เลขอ้างอิง ' + ref; note.classList.remove('bad'); }
@@ -736,10 +737,21 @@
     });
   }
 
+  // SlipOK's package is used up: the slip can still be sent as what is owed; the shop checks it
+  // by eye. The customer sets the transfer time from the slip.
+  function uncheckedSlip(res) {
+    current.ref = res.ref || '';
+    var note = $('payRef');
+    note.textContent = '\u26A0 ' + (res.message || 'ระบบตรวจสลิปอัตโนมัติไม่พร้อม ร้านจะตรวจสลิปนี้เอง') + ' — กรุณาใส่เวลาโอนตามสลิป';
+    note.classList.remove('bad');
+    $('payTime').readOnly = false;
+  }
+
   function checkSlipImage(slip) {
     return call('verifySlipImage', slip).then(function (res) {
       if (current.slip !== slip) return; // another slip was picked meanwhile
       var note = $('payRef');
+      if (res.code === 'unchecked') return uncheckedSlip(res);
       if (res.status !== 'Success') {
         current.ref = '';
         note.textContent = res.code === 'slip' ? '✗ ' + res.message
@@ -851,7 +863,7 @@
       if (!open.length) { box.appendChild(h('div', 'side-menu-section', 'ตอนนี้ยังไม่มีรายการที่เปิดรับค่ะ')); return; }
       open.forEach(function (l) {
         var a = document.createElement('a'); a.className = 'side-menu-item';
-        a.href = 'index.html?list=' + encodeURIComponent(l.sheetId);
+        a.href = './?list=' + encodeURIComponent(l.sheetId);
         a.style.textDecoration = 'none';
         var im = document.createElement('img'); im.className = 'side-menu-item-img'; im.alt = ''; im.loading = 'lazy';
         im.src = /^https?:\/\//.test(l.image || '') ? (window.cdnThumb ? cdnThumb(l.image, 120) : l.image) : 'img/logo-256.webp';

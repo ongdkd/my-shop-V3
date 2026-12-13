@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <!-- Only this site, Supabase and the CDNs below may run scripts; customer pages may only
      talk to those (inline handlers are still allowed: the pages use them) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src 'self' https://hbboruauvxywsklffmhn.supabase.co wss://hbboruauvxywsklffmhn.supabase.co https://cdn.jsdelivr.net https://unpkg.com https://lottie.host https://images.weserv.nl">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src 'self' https://hbboruauvxywsklffmhn.supabase.co wss://hbboruauvxywsklffmhn.supabase.co https://cdn.jsdelivr.net https://images.weserv.nl">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>เช็คสถานะ / แจ้งโอน — Kagayaku Shop</title>
 <link rel="icon" type="image/png" href="img/logo-64.png">
 <link rel="apple-touch-icon" href="img/logo-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/index.css?v=20261210a">
+<link rel="stylesheet" href="css/index.css?v=20261213b">
 <link rel="stylesheet" href="css/status.css?v=20261210e">
 <link rel="stylesheet" href="css/theme-pink.css?v=20261102c">
 <script src="js/season.js?v=xmas-intro-2"></script>
@@ -40,7 +40,7 @@
     <div class="side-menu-section">สั่งซื้อเพิ่ม</div>
     <div id="sideMenuList" class="side-menu-list"></div>
     <div class="side-menu-footer">
-      <a class="side-menu-back-btn" href="index.html">&#x2190; กลับหน้า Hub</a>
+      <a class="side-menu-back-btn" href="./">&#x2190; กลับหน้า Hub</a>
     </div>
   </nav>
   <div class="st-head st-glass">
@@ -69,8 +69,8 @@
 
     <!-- Same accounts as the order receipt in index.html — keep both in sync -->
     <div class="st-payinfo">
-      <a href="img/pay-qr.png" download="kagayaku-pay-qr.png" class="st-payinfo-qr" aria-label="บันทึกรูป QR โอนเงิน">
-        <img src="img/pay-qr.png" alt="QR พร้อมเพย์ของร้าน สำหรับโอนเงิน" width="570" height="565" decoding="async">
+      <a href="img/pay-qr.png?v=2" download="kagayaku-pay-qr.png" class="st-payinfo-qr" aria-label="บันทึกรูป QR โอนเงิน">
+        <img src="img/pay-qr.png?v=2" alt="QR พร้อมเพย์ของร้าน สำหรับโอนเงิน" width="570" height="565" decoding="async" loading="lazy">
       </a>
       <p class="st-payinfo-hint">สแกนด้วยแอปธนาคาร หรือแตะ / กดค้างที่รูปเพื่อบันทึก แล้วเลือก “สแกนจากรูป” ในแอปธนาคาร</p>
       <div class="st-payinfo-list">
@@ -131,10 +131,10 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous"></script>
 <script src="js/config.js?v=20261031u"></script>
-<script src="js/api.js?v=20261212a"></script>
+<script src="js/api.js?v=20261213b"></script>
 <script src="js/couriers.js?v=20261031a"></script>
 <script src="js/thai-address.js?v=20261031c"></script>
 <script src="js/paid.js?v=20261210b"></script>
-<script src="js/status.js?v=20261210i"></script>
+<script src="js/status.js?v=20261213b"></script>
 </body>
 </html>

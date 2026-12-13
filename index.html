@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <!-- Only this site, Supabase and the CDNs below may run scripts; customer pages may only
      talk to those (inline handlers are still allowed: the pages use them) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src 'self' https://hbboruauvxywsklffmhn.supabase.co wss://hbboruauvxywsklffmhn.supabase.co https://cdn.jsdelivr.net https://unpkg.com https://lottie.host https://images.weserv.nl">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src 'self' https://hbboruauvxywsklffmhn.supabase.co wss://hbboruauvxywsklffmhn.supabase.co https://cdn.jsdelivr.net https://images.weserv.nl">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>แบบฟอร์มสั่งซื้อสินค้า — Order Hub</title>
 <script>
@@ -13,14 +13,15 @@
   var p = new URLSearchParams(location.search).get('page');
   if (p === 'pos') location.replace('pos.html' + location.search);
   else if (p === 'admin' || p === 'adminlogin') location.replace('admin-login.html');
+  // One address for the shop: /index.html shows as / (same page)
+  else if (/\/index\.html$/.test(location.pathname)) history.replaceState(null, '', location.pathname.replace(/index\.html$/, '') + location.search + location.hash);
 })();
 </script>
 <link rel="icon" type="image/png" href="img/logo-64.png">
 <link rel="apple-touch-icon" href="img/logo-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/@dotlottie/player-component@latest/dist/dotlottie-player.mjs" type="module"></script>
-<link rel="stylesheet" href="css/index.css?v=20261210a">
+<link rel="stylesheet" href="css/index.css?v=20261213b">
 <link rel="stylesheet" href="css/theme-pink.css?v=20261102c">
 <script src="js/season.js?v=xmas-intro-2"></script>
 </head>
@@ -106,7 +107,7 @@
     </div>
     <div class="hub-grid" id="hubGrid">
       <div style="display:flex;align-items:center;justify-content:center;height:200px;color:var(--text-3);grid-column:1/-1;">
-        <dotlottie-player src="https://lottie.host/eb85c79a-7ded-41cc-a278-6729cef8612d/Q8w7QUTszz.json" background="transparent" speed="1.5" style="width:80px;height:80px;" autoplay aria-hidden="true"></dotlottie-player>
+        <div class="ld-spin" style="--ld:44px" aria-hidden="true"></div>
       </div>
     </div>
   </div>
@@ -149,7 +150,7 @@
     </div>
 
     <div id="loading">
-      <dotlottie-player src="https://lottie.host/eb85c79a-7ded-41cc-a278-6729cef8612d/Q8w7QUTszz.json" background="transparent" speed="1.5" style="width:130px;height:130px;" autoplay aria-hidden="true"></dotlottie-player>
+      <div class="ld-spin" style="--ld:56px" aria-hidden="true"></div>
       <span>กำลังโหลดสินค้า...</span>
     </div>
 
@@ -197,7 +198,7 @@
   <div id="confirmation" style="display:none;">
     <div class="confirmation-header">
       <h2>&#x2705; ยืนยันคำสั่งซื้อแล้ว!</h2>
-      <dotlottie-player src="https://lottie.host/199d6816-8590-428e-bd28-a97eada9c335/NfofTryRYB.json" background="transparent" speed="1" style="width:90px;height:90px;" autoplay aria-hidden="true"></dotlottie-player>
+      <div class="ld-check" aria-hidden="true"><svg viewBox="0 0 52 52" width="72" height="72"><circle cx="26" cy="26" r="24" pathLength="100"/><path d="M15 27l7 7 15-16" pathLength="100"/></svg></div>
     </div>
     <div class="card" id="receipt">
       <h3>&#x1F9FE; รายละเอียดการสั่งซื้อ</h3>
@@ -213,8 +214,8 @@
     </div>
     <div class="card payment-info">
       <h3>&#x1F4B3; ช่องทางการชำระเงิน</h3>
-      <a href="img/pay-qr.png" download="kagayaku-pay-qr.png" class="qr-link" aria-label="บันทึกรูป QR โอนเงิน">
-        <img src="img/pay-qr.png" alt="QR พร้อมเพย์ของร้าน สำหรับโอนเงิน" class="qr-code" width="570" height="565" decoding="async">
+      <a href="img/pay-qr.png?v=2" download="kagayaku-pay-qr.png" class="qr-link" aria-label="บันทึกรูป QR โอนเงิน">
+        <img src="img/pay-qr.png?v=2" alt="QR พร้อมเพย์ของร้าน สำหรับโอนเงิน" class="qr-code" width="570" height="565" decoding="async" loading="lazy">
       </a>
       <p class="qr-hint">แตะ / กดค้างที่รูปเพื่อบันทึก แล้วเลือก “สแกนจากรูป” ในแอปธนาคาร</p>
       <a class="btn-send-slip" id="sendSlipBtn" href="status.html">&#x1F4E4; โอนแล้ว? ส่งสลิปตรงนี้เลย</a>
@@ -235,7 +236,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous"></script>
 <script src="js/config.js?v=20261031u"></script>
-<script src="js/api.js?v=20261212a"></script>
+<script src="js/api.js?v=20261213b"></script>
 <script src="js/tags.js?v=20261113a"></script>
 <script src="js/discount.js?v=20261122p"></script>
 <script src="js/index.js?v=20261210a"></script>

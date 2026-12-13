@@ -148,6 +148,21 @@ Deno.serve(async (req) => {
   const usable = j?.success === true || (code === 1012 && s?.transRef);
   if (!usable) {
     console.error("slipok", code, j?.message);
+    // 1003/1004: the SlipOK package is used up or expired. The slip is let through
+    // unchecked (slip_checks.unchecked) and admin shows it as ยังไม่ได้ตรวจ to check by eye.
+    if (code === 1003 || code === 1004) {
+      const ref = qrRef || (picture ? "IMG" + payload.slice(4, 44) : "");
+      if (!ref) return fail(SLIP_ERRORS[1000]);
+      const { error } = await db.from("slip_checks").upsert({
+        bank_ref: ref, payload, amount: 0, paid_at: new Date().toISOString(),
+        receiver_ok: false, unchecked: true, receiver: "", sender: "", checked_at: new Date().toISOString(),
+      });
+      if (error) {
+        console.error("slip_checks", error.message);
+        return fail("บันทึกสลิปไม่สำเร็จ กรุณาลองใหม่", "service");
+      }
+      return reply({ ok: false, code: "unchecked", ref, message: "ระบบตรวจสลิปอัตโนมัติไม่พร้อม ร้านจะตรวจสลิปนี้เอง" });
+    }
     if (code === 1012) return fail("สลิปนี้เคยใช้แล้ว", "service");
     if (SLIP_ERRORS[code]) return fail(SLIP_ERRORS[code]);
     // SlipOK's number (1001 branch, 1002 key, 1003/1004 package) helps the shop fix the setup
@@ -175,6 +190,7 @@ Deno.serve(async (req) => {
   const { error } = await db.from("slip_checks").upsert({
     bank_ref: ref, payload, amount, paid_at: at.toISOString(),
     receiver_ok: true, // with log: true SlipOK answers 1014 when it is not the shop's account
+    unchecked: false,
     receiver: (rName + (rAcc ? " · " + rAcc : "")).slice(0, 300), sender: sName.slice(0, 200),
     checked_at: new Date().toISOString(),
   });

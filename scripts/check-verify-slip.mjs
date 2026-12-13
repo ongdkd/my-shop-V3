@@ -89,6 +89,16 @@ assert.match((await pay('@W', 'REF0000013', 1, B)).error, /฿130\.00/, 'bill: r
 await checked('REF0000009', 130);
 assert.equal((await pay('@W', 'REF0000009', 1, B)).ok, true);
 
+// SlipOK package used up: the function saves the slip as unchecked; it goes through as
+// what is owed, flagged for the shop to check by eye
+await order('@U', 1, false);
+await q(`insert into public.slip_checks(bank_ref, amount, paid_at, receiver_ok, unchecked) values ('REF0000020', 0, now(), false, true)`);
+assert.equal((await pay('@U', 'REF0000020', 999999)).ok, true, 'unchecked slip goes through');
+const [u] = await q(`select amount::float8 a, unchecked from public.payments where bank_ref='REF0000020'`);
+assert.equal(u.a, 160, 'saved as what is owed, not what the browser sent');
+assert.equal(u.unchecked, true, 'flagged unchecked');
+assert.equal((await q(`select unchecked from public.payments where bank_ref='REF0000005'`))[0].unchecked, false, 'checked slips are not flagged');
+
 // Switched off: slips go through as before
 await q(`update public.app_settings set value='{"on": false}' where key='slip_verify'`);
 await order('@X', 1, false);

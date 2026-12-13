@@ -476,3 +476,12 @@ body.has-gift-nudge .table-container { padding-bottom: 130px; }
 .sale-badge{position:absolute;right:8px;top:8px;padding:3px 9px;border-radius:999px;background:#E8364F;color:#fff;font-size:.74rem;font-weight:800;box-shadow:0 2px 6px rgba(232,54,79,.35);pointer-events:none;}
 #productTable:not(.grid-mode) .sale-badge{right:2px;top:2px;font-size:.55rem;padding:1px 5px;}
 .buy-was{font-weight:600;font-size:.82em;opacity:.75;text-decoration-thickness:1.5px;}
+
+/* Light loaders (no animation library): a spinning ring, and a check that draws itself */
+.ld-spin { width: var(--ld, 48px); height: var(--ld, 48px); border-radius: 50%; border: 4px solid var(--primary-light, #FDE8F1); border-top-color: var(--primary, #E4639B); animation: ld-spin .8s linear infinite; margin: 0 auto; }
+@keyframes ld-spin { to { transform: rotate(360deg); } }
+.ld-check { display: flex; justify-content: center; margin: 4px auto; }
+.ld-check circle { fill: none; stroke: var(--success, #00B386); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation: ld-draw .5s ease-out forwards; }
+.ld-check path { fill: none; stroke: var(--success, #00B386); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation: ld-draw .35s .45s ease-out forwards; }
+@keyframes ld-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .ld-spin { animation-duration: 2s; } .ld-check circle, .ld-check path { animation: none; stroke-dashoffset: 0; } }

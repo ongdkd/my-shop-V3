@@ -565,14 +565,16 @@
       var q = sb.from('payments').select(c).order('created_at', { ascending: false });
       return listId ? q.eq('list_id', listId) : q;
     }
-    var r = await query(cols + ',delivery_id,kind');
+    var r = await query(cols + ',delivery_id,kind,unchecked');
+    // unchecked comes from 2026-12-13-unchecked-slips.sql
+    if (r.error && /unchecked/.test(String(r.error.message || ''))) r = await query(cols + ',delivery_id,kind');
     // Delivery-bill columns come from 2026-10-29c-delivery-bills.sql
     if (r.error && /delivery_id|kind/.test(String(r.error.message || ''))) r = await query(cols);
     if (r.error) { console.warn('[api] payments:', r.error.message); return []; }
     return (r.data || []).map(function (p) {
       return { id: p.id, listId: p.list_id, customer: p.customer, amount: num(p.amount), paidAt: p.paid_at || '',
         bankRef: p.bank_ref || '', address: p.address || '', createdAt: p.created_at, hasSlip: !!p.has_slip,
-        deliveryId: p.delivery_id || '', kind: p.kind || '' };
+        deliveryId: p.delivery_id || '', kind: p.kind || '', unchecked: !!p.unchecked };
     });
   }
 
@@ -750,7 +752,7 @@
 
     // ── URLs ──────────────────────────────────────────────────
     getWebAppUrl: async function () {
-      return location.origin + location.pathname.replace(/[^\/]*$/, '') + 'index.html';
+      return location.origin + location.pathname.replace(/[^\/]*$/, '');
     },
 
     // ── Auth ──────────────────────────────────────────────────
@@ -811,7 +813,7 @@
         requireSb();
         var r = await sb.functions.invoke('verify-slip', { body: { payload: String(payload || '') } });
         if (r.error || !r.data) return JSON.stringify({ status: 'Error', code: 'service', message: 'ตรวจสลิปไม่ได้ในขณะนี้' });
-        if (!r.data.ok) return JSON.stringify({ status: 'Error', code: r.data.code || 'slip', message: r.data.message || 'สลิปไม่ผ่านการตรวจ' });
+        if (!r.data.ok) return JSON.stringify({ status: 'Error', code: r.data.code || 'slip', message: r.data.message || 'สลิปไม่ผ่านการตรวจ', ref: r.data.ref || '' });
         return ok({ amount: r.data.amount, date: r.data.date, sender: r.data.sender || '', ref: r.data.ref });
       } catch (e) { return JSON.stringify({ status: 'Error', code: 'service', message: String(e.message || e) }); }
     },
@@ -822,7 +824,7 @@
         requireSb();
         var r = await sb.functions.invoke('verify-slip', { body: { image: String(dataUrl || '') } });
         if (r.error || !r.data) return JSON.stringify({ status: 'Error', code: 'service', message: 'ตรวจสลิปไม่ได้ในขณะนี้' });
-        if (!r.data.ok) return JSON.stringify({ status: 'Error', code: r.data.code || 'slip', message: r.data.message || 'สลิปไม่ผ่านการตรวจ' });
+        if (!r.data.ok) return JSON.stringify({ status: 'Error', code: r.data.code || 'slip', message: r.data.message || 'สลิปไม่ผ่านการตรวจ', ref: r.data.ref || '' });
         return ok({ amount: r.data.amount, date: r.data.date, sender: r.data.sender || '', ref: r.data.ref });
       } catch (e) { return JSON.stringify({ status: 'Error', code: 'service', message: String(e.message || e) }); }
     },
@@ -1724,6 +1726,17 @@
     },
 
     // Removes a slip for good, photo included
+    // A slip let through while SlipOK's package was used up: the shop checked it by eye
+    adminMarkSlipChecked: async function (paymentId) {
+      try {
+        requireSb(); await requireAdmin();
+        var r = await sb.from('payments').update({ unchecked: false }).eq('id', paymentId).select('id');
+        if (r.error) return err(r.error.message);
+        if (!r.data || !r.data.length) return err('ไม่พบสลิปนี้');
+        return ok({});
+      } catch (e) { return e.__json || err(e.message || e); }
+    },
+
     adminDeletePayment: async function (paymentId) {
       try {
         requireSb(); await requireAdmin();

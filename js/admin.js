@@ -836,7 +836,7 @@ function fayeView(name) {
       var b = makeBtn('faye-go-btn', '', function() { fayeHelp.open = false; switchPanel(p); });
       b.type = 'button'; b.textContent = n.textContent.trim(); go.appendChild(b);
     });
-    var shop = document.createElement('a'); shop.className = 'faye-go-btn'; shop.href = 'index.html'; shop.target = '_blank'; shop.rel = 'noopener';
+    var shop = document.createElement('a'); shop.className = 'faye-go-btn'; shop.href = './'; shop.target = '_blank'; shop.rel = 'noopener';
     shop.textContent = '🛍 เปิดหน้าร้าน'; go.appendChild(shop);
     fayeChat(you, 'อยากไปหน้าไหนครับ?');
   } else if (name === 'tips') {
@@ -3765,6 +3765,7 @@ function openPaymentsModal(pays, who) {
     var top = div('pay-top');
     var amt = document.createElement('strong'); amt.textContent = baht(p.amount); top.appendChild(amt);
     if (PAY_KIND[p.kind]) top.appendChild(payKindTag(p.kind));
+    if (p.unchecked) top.appendChild(uncheckedTag(p));
     var at = document.createElement('span'); at.textContent = 'โอน ' + when(p.paidAt); top.appendChild(at);
     box.appendChild(top);
     if (p.bankRef) { var ref = div('pay-line'); ref.textContent = 'เลขอ้างอิง ' + p.bankRef; box.appendChild(ref); }
@@ -3804,6 +3805,27 @@ function openPaymentsModal(pays, who) {
 
 // What a slip paid for (set when the customer sends it)
 var PAY_KIND = { deposit: 'มัดจำ', full: 'จ่ายเต็ม', balance: 'ส่วนที่เหลือ + ค่าส่ง' };
+// A slip let through while SlipOK's package was used up: the shop checks it by eye,
+// then taps ตรวจแล้ว to clear the flag
+function uncheckedTag(p, onDone) {
+  var t = document.createElement('button'); t.type = 'button';
+  t.className = 'pay-kind unchecked'; t.textContent = '\u26A0 ยังไม่ได้ตรวจ';
+  t.title = 'ระบบตรวจสลิปอัตโนมัติไม่พร้อมตอนส่ง (โควต้า SlipOK หมด) — ดูสลิปแล้วกดเพื่อยืนยันว่าตรวจแล้ว';
+  t.onclick = function(e) {
+    e.stopPropagation();
+    askConfirm('ตรวจสลิปของ ' + p.customer + ' ' + baht(p.amount) + ' แล้วใช่ไหม?\nเช็คยอด เวลา และบัญชีปลายทางในรูปสลิปก่อนกดยืนยัน', 'ตรวจแล้ว').then(function(ok) {
+      if (!ok) return;
+      t.disabled = true;
+      apiCall('adminMarkSlipChecked', p.id).then(function(res) {
+        if (res.status !== 'Success') { t.disabled = false; toast(res.message || 'บันทึกไม่สำเร็จ', 'error'); return; }
+        p.unchecked = false; t.remove(); toast('บันทึกว่าตรวจแล้ว', 'success');
+        if (onDone) onDone();
+      });
+    });
+  };
+  return t;
+}
+
 function payKindTag(kind) {
   var t = document.createElement('span'); t.className = 'pay-kind ' + kind; t.textContent = PAY_KIND[kind];
   return t;
@@ -3965,6 +3987,7 @@ function drawSlips(pays) {
       var top = div('slip-top');
       var nm = document.createElement('strong'); nm.textContent = p.customer; top.appendChild(nameRow(nm, p.customer));
       if (PAY_KIND[p.kind]) top.appendChild(payKindTag(p.kind));
+      if (p.unchecked) top.appendChild(uncheckedTag(p));
       var ln = document.createElement('span'); ln.className = 'slip-listname'; ln.textContent = names[p.listId] || ''; top.appendChild(ln);
       main.appendChild(top);
       // Only bill slips are expected to carry the address
