@@ -3604,9 +3604,14 @@ function openAddItemsModal(o0, bill) {
     });
   }
 }
+// Links sent to people: on the live site use the short address (status.kagayakushop.cc …,
+// Cloudflare redirect rules forward it to the page and keep the ?…); elsewhere the page itself
+function shareUrl(sub, page) {
+  return new URL(location.hostname === 'kagayakushop.cc' ? 'https://' + sub + '.kagayakushop.cc/' : page, location.href);
+}
 // After adding: what to tell the customer, ready to copy
 function addItemsDone(r, listId, roundName) {
-  var link = new URL('status.html', location.href);
+  var link = shareUrl('status', 'status.html');
   link.searchParams.set('name', r.customer); link.searchParams.set('pay', listId);
   var msg = r.customer + ' แอดมินเพิ่มสินค้าให้แล้วค่ะ' + (roundName ? ' (รอบ ' + roundName + ')' : '') +
     '\nยอดที่เพิ่ม ' + baht(r.added) + (r.gifts && r.gifts.length ? '\nได้ของแถมเพิ่ม: ' + r.gifts.join(', ') : '') +
@@ -4958,7 +4963,7 @@ function saveTeamAdd() {
 }
 // After creating or resetting: show the sign-in details once, ready to copy and send
 function teamShowLogin(id, pw, role) {
-  var text = 'เข้าระบบที่: ' + new URL('admin-login.html', location.href).href + '\nชื่อผู้ใช้: ' + id + '\nรหัสผ่าน: ' + pw;
+  var text = 'เข้าระบบที่: ' + shareUrl('admin', 'admin-login.html').href + '\nชื่อผู้ใช้: ' + id + '\nรหัสผ่าน: ' + pw;
   openModal('&#x2705; บัญชีพร้อมใช้',
     '<div class="team-form"><p class="team-done">ส่งข้อมูลนี้ให้ทีมงานได้เลย' + (role ? ' (สิทธิ์: ' + escapeHtml(TEAM_ROLES[role] || role) + ')' : '') + ' รหัสผ่านจะไม่แสดงอีก</p>' +
     '<pre class="team-login" id="teamLogin"></pre>' +
