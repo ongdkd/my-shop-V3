@@ -1571,8 +1571,61 @@
           return { id: d.id, customer: d.customer, fee: d.fee === null ? null : num(d.fee), createdAt: d.created_at, sentAt: d.sent_at || '',
             courier: d.courier || '', tracking: d.tracking || '', ishipStatus: d.iship_status_text || '', ishipStatusAt: d.iship_status_at || '',
             ishipCode: d.iship_status || '', deliveredAt: d.delivered_at || '', holdAt: d.hold_at || '',
-            paidMarkAt: d.paid_mark_at || '', credit: num(d.credit) };
+            paidMarkAt: d.paid_mark_at || '', credit: num(d.credit), packed: d.packed && typeof d.packed === 'object' ? d.packed : {} };
         }) });
+      } catch (e) { return e.__json || err(e.message || e); }
+    },
+
+    // ── Packing (รอจัดส่ง → 📦 แพ็คของ) — 2026-12-14-packing.sql ──
+    // What the packing pop-up needs: the bill's products (barcodes, photos), every warehouse
+    // item (to scan or search extras), and the extras already in this bill's box
+    adminPackLoad: async function (deliveryId, listIds) {
+      try {
+        requireSb(); await requireAdmin();
+        var ids = (listIds || []).filter(Boolean);
+        var res = await Promise.all([
+          ids.length ? sb.from('products').select('id,list_id,name,code,image,option_details,source_stock_item_id').in('list_id', ids)
+                     : Promise.resolve({ data: [] }),
+          sb.from('stock_items').select('id,parent_id,code,name,image,stock').order('seq', { ascending: true }).range(0, 4999),
+          sb.from('delivery_extras').select('id,stock_item_id,name,code,qty,created_at').eq('delivery_id', deliveryId).order('created_at', { ascending: true })
+        ]);
+        if (res[2].error && /delivery_extras|packed/.test(String(res[2].error.message || ''))) return err('รันไฟล์ supabase/migrations/2026-12-14-packing.sql ใน SQL Editor ก่อน');
+        for (var i = 0; i < 3; i++) if (res[i].error) return err(res[i].error.message);
+        return ok({
+          products: (res[0].data || []).map(function (p) {
+            return { id: p.id, listId: p.list_id, name: p.name || '', code: p.code || '', image: p.image || '',
+              options: Array.isArray(p.option_details) ? p.option_details : [], stockId: p.source_stock_item_id || '' };
+          }),
+          stock: (res[1].data || []).map(function (k) {
+            return { id: k.id, parentId: k.parent_id || '', code: k.code || '', name: k.name || '', image: k.image || '', stock: k.stock === null ? null : num(k.stock) };
+          }),
+          extras: (res[2].data || []).map(function (x) { return { id: x.id, stockId: x.stock_item_id || '', name: x.name, code: x.code, qty: num(x.qty) }; })
+        });
+      } catch (e) { return e.__json || err(e.message || e); }
+    },
+    // { "<order id>": pieces in the box }
+    adminSetPacked: async function (deliveryId, packed) {
+      try {
+        requireSb(); await requireAdmin();
+        var r = await sb.from('deliveries').update({ packed: packed || {} }).eq('id', deliveryId).select('id');
+        if (r.error) return err(/packed/.test(String(r.error.message || '')) ? 'รันไฟล์ supabase/migrations/2026-12-14-packing.sql ใน SQL Editor ก่อน' : r.error.message);
+        if (!r.data || !r.data.length) return err('ไม่พบบิลนี้');
+        return ok({});
+      } catch (e) { return e.__json || err(e.message || e); }
+    },
+    // An extra stock item in the box: qty 0 removes it. The database moves the shelf count.
+    adminSetPackExtra: async function (deliveryId, extraId, stockId, name, code, qty) {
+      try {
+        requireSb(); await requireAdmin();
+        qty = Math.max(0, Math.min(999, Math.round(Number(qty) || 0)));
+        var r;
+        if (extraId && !qty) r = await sb.from('delivery_extras').delete().eq('id', extraId).select('id');
+        else if (extraId) r = await sb.from('delivery_extras').update({ qty: qty }).eq('id', extraId).select('id');
+        else if (qty) r = await sb.from('delivery_extras').insert({ delivery_id: deliveryId, stock_item_id: stockId || null,
+          name: String(name || '').slice(0, 200), code: String(code || '').slice(0, 100), qty: qty }).select('id');
+        else return ok({ id: '' });
+        if (r.error) return err(r.error.message);
+        return ok({ id: qty && r.data && r.data[0] ? r.data[0].id : '' });
       } catch (e) { return e.__json || err(e.message || e); }
     },
 

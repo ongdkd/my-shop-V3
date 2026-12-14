@@ -5975,6 +5975,8 @@ function drawStages() {
     var nm = document.createElement('strong'); nm.textContent = billTitle(x); top.appendChild(nameRow(nm, billCust(x)));
     top.appendChild(div('slip-meta', escapeHtml(held ? 'พักไว้ ' + when(b.holdAt) : 'ส่งบิล ' + when(b.sentAt))));
     card.appendChild(top);
+    var pl = !sel && window.packingLabel ? packingLabel(b, x.items) : '';
+    if (pl) card.appendChild(div('pk-badge' + (pl.charAt(0) === '✅' ? ' full' : ''), escapeHtml(pl)));
     itemList(card, x.items);
     card.appendChild(billSum(x));
     card.appendChild(paidButton(x));
@@ -5998,6 +6000,8 @@ function drawStages() {
     } else {
       var hold = makeBtn('btn btn-ghost btn-sm', '&#x23F8; รอรวมส่ง', function() { holdBill(b, true); });
       hold.type = 'button'; hold.title = 'ลูกค้าขอรอส่งพร้อมออเดอร์ถัดไป (ไม่ต้องจ่ายค่าส่งซ้ำ)'; act.appendChild(hold);
+      var pack = makeBtn('btn btn-ghost btn-sm', '&#x1F4E6; แพ็คของ', function() { openPacking(b, x.items, billTitle(x), drawStages); });
+      pack.type = 'button'; pack.title = 'สแกนหรือเลือกสินค้าที่ใส่กล่องแล้ว'; act.appendChild(pack);
       var go = makeBtn('btn btn-primary btn-sm', '&#x1F69A; จัดส่ง', function() { openIshipModal(b, x, renderStatusPanel); });
       go.type = 'button'; act.appendChild(go);
     }
