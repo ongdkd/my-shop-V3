@@ -404,6 +404,37 @@
     return username;
   }
 
+  // Profile rules, shared with the profile window (window.KagaProfileRules) and
+  // scripts/check-profile.mjs. name → trimmed 1–30 characters or null.
+  // user_metadata can be set by its owner through the API directly, so pages
+  // re-check what they read too (profileOf) rather than trust it.
+  var PROFILE_RULES = {
+    // Letters as people see them: a Thai letter with its vowel/tone marks counts once
+    count: function (s) {
+      s = String(s || '');
+      if (typeof Intl !== 'undefined' && Intl.Segmenter) return Array.from(new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(s)).length;
+      return Array.from(s).length;
+    },
+    name: function (v) {
+      var s = String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim();
+      var n = PROFILE_RULES.count(s);
+      return n >= 1 && n <= 30 && s.length <= 120 ? s : null;
+    },
+    avatar: function (u) { return /^https:\/\/res\.cloudinary\.com\/[a-z0-9_-]+\/image\/upload\/[^\s"'<>()\\]+$/i.test(String(u || '')); }
+  };
+  window.KagaProfileRules = PROFILE_RULES;
+  function profileOf(u) {
+    var m = (u && u.user_metadata) || {};
+    var email = String((u && u.email) || '');
+    var d = window.ADMIN_USERNAME_DOMAIN || '@orderhub.local';
+    return {
+      email: email,
+      username: email.slice(-d.length) === d ? email.slice(0, -d.length) : email,
+      displayName: PROFILE_RULES.name(m.display_name) || '',
+      avatarUrl: PROFILE_RULES.avatar(m.avatar_url) ? m.avatar_url : ''
+    };
+  }
+
   async function getSession() {
     if (!sb) return null;
     var r = await sb.auth.getSession();
@@ -765,6 +796,64 @@
     getAdminEmail: async function () {
       var s = await getSession();
       return (s && s.user && s.user.email) || '';
+    },
+
+    // ── My profile: picture + display name in the login's own Supabase Auth
+    // user_metadata. updateUser only ever changes the signed-in user, so nobody
+    // can edit someone else's. Shown with textContent / checked URLs only.
+    getMyProfile: async function () {
+      try {
+        requireSb();
+        var r = await sb.auth.getUser();
+        var u = r && r.data && r.data.user;
+        if (!u) return err('กรุณาเข้าสู่ระบบใหม่');
+        return ok(Object.assign(profileOf(u), { role: await myRole() }));
+      } catch (e) { return err(e.message || e); }
+    },
+    // { displayName, avatarUrl } — avatarUrl '' removes the picture. The old picture
+    // goes to the Cloudinary cleanup (which skips it if anything still shows it).
+    saveMyProfile: async function (p) {
+      try {
+        requireSb();
+        p = p || {};
+        var name = PROFILE_RULES.name(p.displayName);
+        if (name === null) return err('ชื่อที่แสดงต้องยาว 1–30 ตัวอักษร');
+        var pic = String(p.avatarUrl || '');
+        if (pic && !PROFILE_RULES.avatar(pic)) return err('ลิงก์รูปโปรไฟล์ไม่ถูกต้อง');
+        var cur = await sb.auth.getUser();
+        if (!cur || !cur.data || !cur.data.user) return err('กรุณาเข้าสู่ระบบใหม่');
+        var old = profileOf(cur.data.user).avatarUrl;
+        var r = await sb.auth.updateUser({ data: { display_name: name, avatar_url: pic } });
+        if (r.error) return err(r.error.message);
+        if (old && old !== pic) invokeCloudinary('avatar_cleanup', { urls: [old] }).catch(function () {});
+        return ok(profileOf(r.data.user));
+      } catch (e) { return err(e.message || e); }
+    },
+    // A square JPEG data URL (already cropped and shrunk by the page) → Cloudinary URL
+    uploadMyAvatar: async function (dataUrl) {
+      try {
+        requireSb();
+        if (!/^data:image\/(jpeg|png|webp);base64,/.test(String(dataUrl || ''))) return err('ไฟล์รูปไม่ถูกต้อง');
+        if (String(dataUrl).length > 400000) return err('รูปใหญ่เกินไป');
+        return await invokeCloudinary('avatar', { file: dataUrl });
+      } catch (e) { return err(e.message || e); }
+    },
+    // The current password is checked by signing in with it first
+    changeMyPassword: async function (current, next) {
+      try {
+        requireSb();
+        next = String(next || '');
+        if (next.length < 8) return err('รหัสผ่านใหม่ต้องยาวอย่างน้อย 8 ตัว');
+        if (next.length > 72) return err('รหัสผ่านยาวเกิน 72 ตัว');
+        var s = await getSession();
+        var email = s && s.user && s.user.email;
+        if (!email) return err('กรุณาเข้าสู่ระบบใหม่');
+        var chk = await sb.auth.signInWithPassword({ email: email, password: String(current || '') });
+        if (chk.error) return err('รหัสผ่านปัจจุบันไม่ถูกต้อง');
+        var r = await sb.auth.updateUser({ password: next });
+        if (r.error) return err(/different|same/i.test(r.error.message) ? 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม' : r.error.message);
+        return ok();
+      } catch (e) { return err(e.message || e); }
     },
 
     // ── Customer status page (public, by @name) ─────────────

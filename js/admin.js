@@ -17,9 +17,11 @@ var PLACEHOLDER = 'https://www.svgrepo.com/show/508699/landscape-placeholder.svg
 // ── INIT ──
 var _au = sessionStorage.getItem('_au') || '';
 
+// Placeholder until js/profile.js puts the picture and display name in the chip
 google.script.run.withSuccessHandler(function(email) {
-  document.getElementById('userEmail').textContent = email || _au || 'ไม่ทราบ';
-  document.getElementById('userAvatar').textContent = (email || _au || '?').charAt(0).toUpperCase();
+  var name = document.getElementById('userEmail'), pic = document.getElementById('userAvatar');
+  if (name) name.textContent = email || _au || 'ไม่ทราบ';
+  if (pic) pic.textContent = (email || _au || '?').charAt(0).toUpperCase();
 }).getAdminEmail();
 
 // Install the admin page as an app. Chrome/Edge offer a real install prompt; iPhone
@@ -4822,17 +4824,22 @@ function renderTeamPanel() {
     note.innerHTML = '<span class="team-role admin">แอดมิน</span> ใช้ได้ทุกหน้า ทุกรอบ &nbsp; <span class="team-role pos">POS</span> เข้าได้แค่หน้าขายหน้าร้าน เฉพาะรอบที่เลือกให้ (ขาย ดูยอดขาย POS) แก้สินค้า ดูออเดอร์ สลิป หรือข้อมูลลูกค้าไม่ได้';
     card.appendChild(note);
     var list = div('team-list');
-    (res.owners || []).forEach(function(e) { list.appendChild(teamRow(e, 'admin', true, res.me)); });
-    (res.staff || []).forEach(function(s) { list.appendChild(teamRow(s.email, s.role, false, res.me, s.listIds || [])); });
+    var pics = res.profiles || {}; // email → { displayName, avatarUrl } (staff-users reads each login's profile)
+    (res.owners || []).forEach(function(e) { list.appendChild(teamRow(e, 'admin', true, res.me, null, pics[e])); });
+    (res.staff || []).forEach(function(s) { list.appendChild(teamRow(s.email, s.role, false, res.me, s.listIds || [], pics[s.email])); });
     if (!(res.staff || []).length) list.appendChild(div('team-empty', 'ยังไม่มีทีมงาน กด “+ เพิ่มทีมงาน” เพื่อสร้างชื่อผู้ใช้ เช่น staff'));
     card.appendChild(list);
     el('content').appendChild(card);
   });
 }
-function teamRow(email, role, owner, me, listIds) {
+function teamRow(email, role, owner, me, listIds, prof) {
   var row = div('team-row');
+  var shown = (prof && window.KagaProfileRules && KagaProfileRules.name(prof.displayName)) || '';
+  var face = div('team-face');
+  if (window.KagaProfile) face.appendChild(KagaProfile.avatar({ displayName: shown, username: teamId(email), avatarUrl: prof && prof.avatarUrl }, 40));
+  row.appendChild(face);
   var who = div('team-who');
-  var id = document.createElement('strong'); id.textContent = teamId(email); who.appendChild(id);
+  var id = document.createElement('strong'); id.textContent = shown || teamId(email); who.appendChild(id);
   var full = document.createElement('span'); full.className = 'team-email'; full.textContent = email; who.appendChild(full);
   row.appendChild(who);
   if (owner) {

@@ -23,7 +23,8 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-<link rel="stylesheet" href="css/admin.css?v=20261214a">
+<link rel="stylesheet" href="css/admin.css?v=20261216a">
+<link rel="stylesheet" href="css/profile.css?v=20261216a">
 </head>
 <body>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -89,16 +90,21 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         ทีมงาน
       </button>
+      <button class="nav-item" type="button" data-profile-open>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        โปรไฟล์ของฉัน
+      </button>
       <button class="nav-item" data-panel="po">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>
         Purchase Orders LOG
       </button>
     </nav>
     <div class="sidebar-footer">
-      <div class="user-chip">
-        <div class="user-avatar" id="userAvatar">?</div>
-        <div class="user-email" id="userEmail">กำลังโหลด...</div>
-      </div>
+      <!-- js/profile.js fills this in (picture, display name, username) and opens โปรไฟล์ของฉัน -->
+      <button type="button" class="user-chip" data-profile-chip aria-label="โปรไฟล์ของฉัน">
+        <span class="kp-avatar" id="userAvatar">?</span>
+        <span class="kp-chip-text"><span class="kp-chip-name" id="userEmail">กำลังโหลด...</span></span>
+      </button>
 
       <button id="installBtn" class="logout-btn install-btn" type="button" style="display:none">
         📲 ติดตั้งแอป
@@ -185,7 +191,7 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous"></script>
 <script src="js/config.js?v=20261215k"></script>
-<script src="js/api.js?v=20261215k"></script>
+<script src="js/api.js?v=20261216a"></script>
 <script>
 // Guard: must be signed in to view the admin panel; POS staff only have POS
 if (window.__sb) {
@@ -210,6 +216,7 @@ if (window.__sb) {
 <script src="js/paid.js?v=20261210b"></script>
 <script src="js/barcode-scan.js?v=20261102a"></script>
 <script src="js/packing.js?v=20261214a"></script>
-<script src="js/admin.js?v=20261214a"></script>
+<script src="js/admin.js?v=20261216a"></script>
+<script src="js/profile.js?v=20261216a"></script>
 </body>
 </html>
