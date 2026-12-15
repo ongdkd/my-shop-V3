@@ -5,8 +5,13 @@
 //             skipping any that something in the database still shows
 //   scan    → lists photos in each Cloudinary account that nothing uses
 //   delete  → removes photos picked from a scan (checked again first)
+//   avatar         → (any admin or POS login) signed upload of the caller's own profile
+//                    picture, into the folder avatars/<their user id>
+//   avatar_cleanup → (any admin or POS login) removes the caller's own old profile
+//                    pictures — only from their own avatars/<id> folder, and only if unused
 // A photo is "in use" when its URL is on an order list cover, a product or
-// one of its options, or a stock item. Several Cloudinary accounts work: each
+// one of its options, a stock item, a PO sheet picture, anywhere in the shop
+// settings (app_settings 'shop': logo, QR, ...) or any login's profile picture. Several Cloudinary accounts work: each
 // URL names its account (res.cloudinary.com/<cloud>/…), and the keys of every
 // account live in the CLOUDINARY_ACCOUNTS secret, e.g.
 //   {"dk5f1v2ro":{"key":"123","secret":"abc"},"othercloud":{"key":"456","secret":"def"}}
@@ -63,6 +68,21 @@ async function photosInUse(sb: SupabaseClient) {
   const po = await sb.from("app_settings").select("value").eq("key", "po_pictures").maybeSingle();
   if (po.error) throw new Error(po.error.message);
   Object.values((po.data?.value ?? {}) as Record<string, string>).forEach(add);
+  // Shop settings: every text in it that is a photo URL (logo, payment QR, ...)
+  const shop = await sb.from("app_settings").select("value").eq("key", "shop").maybeSingle();
+  if (shop.error) throw new Error(shop.error.message);
+  const walk = (v: unknown): void => {
+    if (typeof v === "string") add(v);
+    else if (v && typeof v === "object") Object.values(v as Record<string, unknown>).forEach(walk);
+  };
+  walk(shop.data?.value);
+  // Profile pictures (โปรไฟล์ของฉัน) live in each login's Auth user_metadata
+  for (let page = 1; ; page++) {
+    const { data, error } = await sb.auth.admin.listUsers({ page, perPage: 200 });
+    if (error) throw new Error("อ่านรายชื่อผู้ใช้ไม่สำเร็จ: " + error.message);
+    data.users.forEach((u) => add((u.user_metadata ?? {}).avatar_url));
+    if (data.users.length < 200 || page >= 50) break;
+  }
   return used;
 }
 
@@ -70,17 +90,20 @@ function auth(a: Account) { return "Basic " + btoa(a.key + ":" + a.secret); }
 
 // Signed upload: the signature is SHA-1 of the signed params + the API secret,
 // so no unsigned upload preset has to be left open to the world
-async function signedUpload(file: string) {
+async function signedUpload(file: string, folder = "") {
   const clouds = Object.keys(ACCOUNTS);
   if (!clouds.length) throw new Error("ยังไม่ได้ตั้งค่า CLOUDINARY_ACCOUNTS ใน Supabase secrets");
   let first = "";
   for (const cloud of clouds) {
     const a = ACCOUNTS[cloud];
     const timestamp = String(Math.floor(Date.now() / 1000));
-    const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(`timestamp=${timestamp}${a.secret}`));
+    // Signed params in alphabetical order: folder (when given), timestamp
+    const signed = (folder ? `folder=${folder}&` : "") + `timestamp=${timestamp}`;
+    const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(signed + a.secret));
     const signature = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
     const form = new FormData();
     form.append("file", file);
+    if (folder) form.append("folder", folder);
     form.append("api_key", a.key);
     form.append("timestamp", timestamp);
     form.append("signature", signature);
@@ -133,14 +156,43 @@ Deno.serve(async (req) => {
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
   });
-  const { data: isAdmin } = await sb.rpc("is_admin");
-  if (isAdmin !== true) return reply({ error: "Forbidden — ต้องเข้าสู่ระบบแอดมิน" }, 403);
-
   let input: Record<string, unknown> = {};
   try { input = await req.json(); } catch { /* bad body */ }
+  const own = input.action === "avatar" || input.action === "avatar_cleanup";
+  const { data: isAdmin } = await sb.rpc("is_admin");
+  const { data: isPos } = own && isAdmin !== true ? await sb.rpc("is_pos_staff") : { data: false };
+  if (isAdmin !== true && !(own && isPos === true)) return reply({ error: "Forbidden — ต้องเข้าสู่ระบบแอดมิน" }, 403);
+  const { data: me } = await sb.auth.getUser();
+  const myId = String(me?.user?.id ?? "");
+
+  // "In use" is read with the service key: complete whatever the caller may see,
+  // and it is the only way to read every login's profile picture
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const db = service
+    ? createClient(Deno.env.get("SUPABASE_URL")!, service, { auth: { persistSession: false, autoRefreshToken: false } })
+    : null;
+  const needDb = () => { if (!db) throw new Error("ยังไม่มี SUPABASE_SERVICE_ROLE_KEY ในฟังก์ชัน"); return db; };
+
   const accounts = Object.keys(ACCOUNTS);
   try {
     switch (input.action) {
+      case "avatar": {
+        const file = String(input.file ?? "");
+        if (!/^data:image\/(jpeg|png|webp);base64,/i.test(file)) throw new Error("ไฟล์รูปไม่ถูกต้อง");
+        if (file.length > 400_000) throw new Error("รูปใหญ่เกินไป");
+        if (!/^[0-9a-f-]{36}$/i.test(myId)) throw new Error("กรุณาเข้าสู่ระบบใหม่");
+        return reply(await signedUpload(file, "avatars/" + myId));
+      }
+
+      case "avatar_cleanup": {
+        if (!accounts.length) return reply({ deleted: 0, inUse: 0, noAccount: [], notSetUp: true });
+        if (!/^[0-9a-f-]{36}$/i.test(myId)) throw new Error("กรุณาเข้าสู่ระบบใหม่");
+        const mine = "avatars/" + myId + "/";
+        const keys = ((input.urls ?? []) as string[]).slice(0, 5).map(photoKey)
+          .filter((k) => k !== null && k.id.startsWith(mine) && !k.id.slice(mine.length).includes("/"));
+        return reply(await removeUnused(needDb(), keys as { cloud: string; id: string; key: string }[]));
+      }
+
       case "upload": {
         const file = String(input.file ?? "");
         if (!/^data:image\/[a-z0-9.+-]+;base64,/i.test(file) && !/^https:\/\//i.test(file)) throw new Error("ไฟล์รูปไม่ถูกต้อง");
@@ -151,12 +203,12 @@ Deno.serve(async (req) => {
         // Not set up yet: deleting from the shop still works, the photos just stay
         if (!accounts.length) return reply({ deleted: 0, inUse: 0, noAccount: [], notSetUp: true });
         const keys = ((input.urls ?? []) as string[]).map(photoKey).filter((k) => k !== null);
-        return reply(await removeUnused(sb, keys as { cloud: string; id: string; key: string }[]));
+        return reply(await removeUnused(needDb(), keys as { cloud: string; id: string; key: string }[]));
       }
 
       case "scan": {
         if (!accounts.length) throw new Error("ยังไม่ได้ตั้งค่า CLOUDINARY_ACCOUNTS ใน Supabase secrets");
-        const used = await photosInUse(sb);
+        const used = await photosInUse(needDb());
         const unused: Record<string, unknown>[] = [];
         const totals: Record<string, { all: number; unused: number; bytes: number }> = {};
         for (const cloud of accounts) {
@@ -183,7 +235,7 @@ Deno.serve(async (req) => {
       case "delete": {
         const keys = ((input.items ?? []) as { cloud: string; id: string }[])
           .filter((x) => x && x.cloud && x.id).map((x) => ({ cloud: String(x.cloud), id: String(x.id), key: x.cloud + "/" + x.id }));
-        return reply(await removeUnused(sb, keys));
+        return reply(await removeUnused(needDb(), keys));
       }
 
       default:
