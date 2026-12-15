@@ -20,7 +20,9 @@ assert.ok(api.includes('function fetchGoogleSpreadsheet(spreadsheetId)'), 'offic
 assert.ok(api.includes("['ranges', 'Products']"), 'legacy product range must be requested');
 assert.ok(api.includes("['ranges', 'Orders']"), 'legacy order range must be requested');
 assert.ok(api.includes('var importName = spreadsheet.title'), 'import name must come from spreadsheet metadata');
-assert.ok(config.includes('window.GOOGLE_SHEETS_API_KEY'), 'Google Sheets API key setting must exist');
+assert.ok(!/AIza[0-9A-Za-z_-]{20,}/.test(config) && !config.includes('window.GOOGLE_SHEETS_API_KEY ='), 'the Google key must stay in Edge Function secrets, not js/config.js');
+assert.ok(!config.includes('window.CLOUDINARY_ACCOUNTS =') && !/upload_preset|preset:/.test(config), 'Cloudinary uploads must be signed server-side, not via presets in js/config.js');
+assert.ok(api.includes("action: 'read-sheet'") && api.includes("invokeCloudinary('upload'"), 'sheet reads and photo uploads must go through the Edge Functions');
 assert.ok(api.includes("sb.rpc('import_legacy_order_list'"), 'legacy imports must use the atomic database transaction');
 assert.ok(schema.includes('create or replace function public.import_legacy_order_list'), 'legacy import RPC must exist');
 assert.ok(schema.includes("notify pgrst, 'reload schema'"), 'schema changes must refresh the PostgREST cache');

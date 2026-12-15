@@ -211,39 +211,18 @@
     return isNaN(parsed.getTime()) ? null : parsed.toISOString();
   }
 
-  function googleSheetsApiKey() {
-    var key = String(window.GOOGLE_SHEETS_API_KEY || '').trim();
-    if (!key || key.indexOf('YOUR_') !== -1) {
-      throw new Error('ยังไม่ได้ตั้งค่า Google Sheets API key — กรุณาใส่ GOOGLE_SHEETS_API_KEY ใน js/config.js');
-    }
-    return key;
-  }
-
+  // Read-only Google Sheets request, made by the sheets-sync function so the
+  // Google key never ships in the page (secret GOOGLE_SHEETS_API_KEY there)
   async function googleSheetsRequest(path, params) {
-    params = params || [];
-    params.push(['key', googleSheetsApiKey()]);
-    var query = params.map(function (pair) {
-      return encodeURIComponent(pair[0]) + '=' + encodeURIComponent(pair[1]);
-    }).join('&');
-    var response;
-    try {
-      response = await fetch('https://sheets.googleapis.com/v4/' + path + '?' + query, { credentials: 'omit' });
-    } catch (e) {
-      throw new Error('เชื่อมต่อ Google Sheets API ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตและข้อจำกัด API key');
+    var r = await sb.functions.invoke('sheets-sync', { body: { action: 'read-sheet', path: path, params: params || [] } });
+    if (r.error) {
+      var st = r.error.context && r.error.context.status;
+      if (st === 404) throw new Error('ยังไม่ได้ deploy ฟังก์ชัน sheets-sync');
+      throw new Error('อ่าน Google Sheet ไม่สำเร็จ' + (st ? ' (' + st + ')' : '') + ' — ลองใหม่อีกครั้ง');
     }
-    var payload = null;
-    try { payload = await response.json(); } catch (e2) { payload = null; }
-    if (!response.ok) {
-      var message = payload && payload.error && payload.error.message;
-      if (response.status === 403) {
-        message = 'Google Sheets API ปฏิเสธคำขอ — ตรวจสอบว่าเปิด API, จำกัด key ให้ตรงโดเมน และแชร์ชีตเป็น “ทุกคนที่มีลิงก์ดูได้”' +
-          (message ? ' (' + message + ')' : '');
-      } else if (response.status === 404) {
-        message = 'ไม่พบ Spreadsheet หรือบัญชีนี้ไม่มีสิทธิ์ดู';
-      }
-      throw new Error(message || ('Google Sheets API error ' + response.status));
-    }
-    return payload || {};
+    var d = r.data || {};
+    if (d.error) throw new Error(d.error);
+    return d;
   }
 
   async function fetchGoogleSpreadsheet(spreadsheetId) {
@@ -2305,34 +2284,19 @@
       } catch (e) { return e.__json || err(e.message || e); }
     },
 
-    // ── Image upload (Cloudinary, direct from browser) ───────
+    // ── Image upload (Cloudinary, signed by supabase/functions/cloudinary) ──
+    // The function holds the account keys and falls back to the next account
+    // when one refuses (e.g. its storage is full).
     adminUploadImage: async function (base64Image) {
       try {
         requireSb(); await requireAdmin();
-        var accounts = window.CLOUDINARY_ACCOUNTS ||
-          [{ cloud: window.CLOUDINARY_CLOUD_NAME, preset: window.CLOUDINARY_UPLOAD_PRESET }];
-        var first = '';
-        // An account that refuses (full storage, disabled, …) hands over to the next one.
-        // A network error throws out of the loop instead: the next account would fail the same way.
-        for (var i = 0; i < accounts.length; i++) {
-          var fd = new FormData();
-          fd.append('file', base64Image);
-          fd.append('upload_preset', accounts[i].preset);
-          var resp = await fetch('https://api.cloudinary.com/v1_1/' + accounts[i].cloud + '/image/upload', { method: 'POST', body: fd });
-          var json = await resp.json().catch(function () { return {}; });
-          if (json.secure_url) {
-            if (i > 0) {
-              var note = 'อัปโหลดรูปไปบัญชีสำรอง ' + accounts[i].cloud + ' — บัญชีหลักไม่รับ: ' + first;
-              console.warn('[upload] ' + note);
-              if (typeof window.toast === 'function') window.toast(note, 'error');
-            }
-            return ok({ url: json.secure_url, cloud: accounts[i].cloud });
-          }
-          var why = json.error && json.error.message ? json.error.message : 'HTTP ' + resp.status;
-          console.warn('[upload] ' + accounts[i].cloud + ' refused: ' + why);
-          if (!first) first = why;
+        var res = JSON.parse(await invokeCloudinary('upload', { file: base64Image }));
+        if (res.status === 'Success' && res.fallback) {
+          var note = 'อัปโหลดรูปไปบัญชีสำรอง ' + res.cloud + ' — บัญชีหลักไม่รับ: ' + res.fallback;
+          console.warn('[upload] ' + note);
+          if (typeof window.toast === 'function') window.toast(note, 'error');
         }
-        return err('อัปโหลดรูปไม่สำเร็จ: ' + (first || 'Upload failed'));
+        return J(res);
       } catch (e) { return e.__json || err(e.message || e); }
     },
 

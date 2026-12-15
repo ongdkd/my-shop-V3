@@ -231,14 +231,21 @@ async function poRememberPicture(db: SupabaseClient, url: string) {
   await poSave(db, "po_pictures", { ...known, ["url:" + url]: url });
 }
 
-// Same accounts and upload preset as the site's other photos (public values, see js/config.js)
-const PO_UPLOADS = [{ cloud: "dk5f1v2ro", preset: "gas_cover_img" }, { cloud: "dkjqjkc6", preset: "gas_cover_img" }];
+// Same Cloudinary accounts as the site's other photos: the CLOUDINARY_ACCOUNTS
+// secret ({"<cloud>":{"key":"…","secret":"…"}}, tried in order), signed uploads
 async function poUpload(bytes: Uint8Array, name: string) {
-  for (const a of PO_UPLOADS) {
+  let accounts: Record<string, { key: string; secret: string }> = {};
+  try { accounts = JSON.parse(Deno.env.get("CLOUDINARY_ACCOUNTS") || "{}"); } catch { /* checked below */ }
+  if (!Object.keys(accounts).length) throw new Error("ยังไม่ได้ตั้งค่า CLOUDINARY_ACCOUNTS ใน Supabase secrets");
+  for (const [cloud, a] of Object.entries(accounts)) {
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(`timestamp=${timestamp}${a.secret}`));
     const form = new FormData();
     form.append("file", new Blob([bytes]), name);
-    form.append("upload_preset", a.preset);
-    const r = await fetch(`https://api.cloudinary.com/v1_1/${a.cloud}/image/upload`, { method: "POST", body: form });
+    form.append("api_key", a.key);
+    form.append("timestamp", timestamp);
+    form.append("signature", [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join(""));
+    const r = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/upload`, { method: "POST", body: form });
     const j = await r.json().catch(() => ({}));
     if (j.secure_url) return j.secure_url as string;
   }
@@ -409,6 +416,30 @@ async function poAdd(db: SupabaseClient, input: PoInput) {
   return { ...(await poList(db)), added: { tab: tab.title, row: row + 1 } };
 }
 
+// Read-only Google Sheets requests for the admin page's importers, so no
+// Google key sits in the browser. Uses the GOOGLE_SHEETS_API_KEY secret
+// (sheets shared "anyone with the link"), else the service account.
+const READ_PATH = /^spreadsheets\/[A-Za-z0-9_-]+(\/values:batchGet)?$/;
+const READ_PARAMS = new Set(["fields", "ranges", "majorDimension", "valueRenderOption"]);
+async function readSheet(path: string, params: unknown) {
+  if (!READ_PATH.test(path)) throw new Error("คำขอชีตไม่ถูกต้อง");
+  const q = new URLSearchParams();
+  for (const pair of Array.isArray(params) ? params : []) {
+    if (Array.isArray(pair) && READ_PARAMS.has(String(pair[0]))) q.append(String(pair[0]), String(pair[1] ?? ""));
+  }
+  const headers: Record<string, string> = {};
+  const key = Deno.env.get("GOOGLE_SHEETS_API_KEY") ?? "";
+  if (key) q.append("key", key);
+  else headers.Authorization = "Bearer " + (await googleToken()).token;
+  const r = await fetch(`https://sheets.googleapis.com/v4/${path}?${q}`, { headers });
+  const j = await r.json().catch(() => ({}));
+  if (r.ok) return j;
+  let message = j?.error?.message || "";
+  if (r.status === 403) message = "Google Sheets ปฏิเสธคำขอ — แชร์ชีตเป็น “ทุกคนที่มีลิงก์ดูได้” และตรวจว่าเปิด Google Sheets API แล้ว" + (message ? ` (${message})` : "");
+  else if (r.status === 404) message = "ไม่พบ Spreadsheet หรือบัญชีนี้ไม่มีสิทธิ์ดู";
+  throw new Error(message || `Google Sheets API error ${r.status}`);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   // The schedule sends the sync key; admins send their login
@@ -421,8 +452,11 @@ Deno.serve(async (req) => {
     if (isAdmin !== true) return reply({ error: "Forbidden — ต้องเข้าสู่ระบบแอดมิน" }, 403);
   }
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  let input: { action?: string; po?: any } = {};
+  let input: { action?: string; po?: any; path?: string; params?: unknown } = {};
   try { input = await req.json(); } catch { /* sync */ }
+  if (!byCron && input.action === "read-sheet") {
+    try { return reply(await readSheet(String(input.path ?? ""), input.params)); } catch (e) { return reply({ error: (e as Error).message }); }
+  }
   // The schedule may only run the iCargo check; the rest needs an admin login
   if (input.action === "po-track") {
     try { return reply(await poTrack(db)); } catch (e) { return reply({ error: (e as Error).message }); }

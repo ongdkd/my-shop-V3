@@ -1,4 +1,6 @@
-// cloudinary — removes photos the shop no longer uses (admin only):
+// cloudinary — uploads the shop's photos and removes ones it no longer uses (admin only):
+//   upload  → signed upload of one photo (data URL); accounts are tried in the
+//             order of the secret, so a full account hands over to the next
 //   cleanup → after a delete: removes the given photo URLs from Cloudinary,
 //             skipping any that something in the database still shows
 //   scan    → lists photos in each Cloudinary account that nothing uses
@@ -66,6 +68,32 @@ async function photosInUse(sb: SupabaseClient) {
 
 function auth(a: Account) { return "Basic " + btoa(a.key + ":" + a.secret); }
 
+// Signed upload: the signature is SHA-1 of the signed params + the API secret,
+// so no unsigned upload preset has to be left open to the world
+async function signedUpload(file: string) {
+  const clouds = Object.keys(ACCOUNTS);
+  if (!clouds.length) throw new Error("ยังไม่ได้ตั้งค่า CLOUDINARY_ACCOUNTS ใน Supabase secrets");
+  let first = "";
+  for (const cloud of clouds) {
+    const a = ACCOUNTS[cloud];
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(`timestamp=${timestamp}${a.secret}`));
+    const signature = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const form = new FormData();
+    form.append("file", file);
+    form.append("api_key", a.key);
+    form.append("timestamp", timestamp);
+    form.append("signature", signature);
+    const r = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/upload`, { method: "POST", body: form });
+    const j = await r.json().catch(() => ({}));
+    if (j.secure_url) return { url: j.secure_url as string, cloud, fallback: cloud !== clouds[0] ? first : "" };
+    const why = j?.error?.message || `HTTP ${r.status}`;
+    console.warn(`[upload] ${cloud} refused: ${why}`);
+    if (!first) first = why;
+  }
+  throw new Error("อัปโหลดรูปไม่สำเร็จ: " + first);
+}
+
 // Admin API: delete up to 100 public ids per request
 async function destroy(cloud: string, ids: string[]) {
   const a = ACCOUNTS[cloud];
@@ -113,6 +141,12 @@ Deno.serve(async (req) => {
   const accounts = Object.keys(ACCOUNTS);
   try {
     switch (input.action) {
+      case "upload": {
+        const file = String(input.file ?? "");
+        if (!/^data:image\/[a-z0-9.+-]+;base64,/i.test(file) && !/^https:\/\//i.test(file)) throw new Error("ไฟล์รูปไม่ถูกต้อง");
+        return reply(await signedUpload(file));
+      }
+
       case "cleanup": {
         // Not set up yet: deleting from the shop still works, the photos just stay
         if (!accounts.length) return reply({ deleted: 0, inUse: 0, noAccount: [], notSetUp: true });

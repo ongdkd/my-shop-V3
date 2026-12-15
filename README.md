@@ -84,15 +84,17 @@
 1. เปิด [Google Cloud Console](https://console.cloud.google.com/) แล้วเลือกหรือสร้าง Project
 2. ไปที่ **APIs & Services → Library** แล้วเปิดใช้งาน **Google Sheets API**
 3. ไปที่ **APIs & Services → Credentials → Create credentials → API key**
-4. ตั้ง **Application restrictions → Websites** และเพิ่ม URL เว็บจริง เช่น `https://your-domain.example/*` รวมถึง `http://localhost:8000/*` สำหรับทดสอบ
+4. ตั้ง **Application restrictions → None** (key ถูกใช้จากเซิร์ฟเวอร์ ไม่ใช่เบราว์เซอร์)
 5. ตั้ง **API restrictions → Restrict key → Google Sheets API**
-6. ใส่ key ใน `js/config.js`:
+6. ใส่ key เป็น secret ของ Edge Function แล้ว deploy (ห้ามใส่ใน `js/config.js` — repo/เว็บเป็นสาธารณะ):
 
-```js
-window.GOOGLE_SHEETS_API_KEY = 'AIza...';
+```bash
+npx supabase secrets set GOOGLE_SHEETS_API_KEY=AIza...
+npx supabase functions deploy sheets-sync
 ```
 
-API key ฝั่งเบราว์เซอร์สามารถมองเห็นได้ตามปกติ จึงต้องจำกัดทั้งโดเมนและ API ตามข้อ 4–5
+ฟังก์ชัน `sheets-sync` เป็นคนอ่านชีตให้หน้าแอดมิน ถ้าไม่ตั้ง key จะใช้ `GOOGLE_SERVICE_ACCOUNT` แทน
+(ต้องแชร์ชีตให้อีเมลของ service account ด้วย)
 
 ### วิธีนำเข้า
 
@@ -305,9 +307,12 @@ the courier's page; others open 17TRACK).
 
 ## Cloudinary photos (two accounts, cleanup)
 
-Uploads go to the accounts in `js/config.js` → `CLOUDINARY_ACCOUNTS`, in order:
-when the first refuses an upload (e.g. its storage is full) the next one is
-used, and a red toast says so. Each account needs an **unsigned** upload preset.
+Uploads are **signed** by the Edge Function `supabase/functions/cloudinary`
+(the purchase-order sheet's pictures by `sheets-sync`), using the accounts in
+the `CLOUDINARY_ACCOUNTS` secret, in order: when the first refuses an upload
+(e.g. its storage is full) the next one is used, and a red toast says so. No
+upload preset is needed — delete any **unsigned** presets in Cloudinary
+(Settings → Upload), otherwise anyone can still upload to the account.
 
 Deleting stock also deletes its photos from Cloudinary, unless an order list,
 product, option or other stock item still shows them. **🧹** on the stock page
@@ -317,9 +322,10 @@ Both go through the Edge Function `supabase/functions/cloudinary`; until its
 secret is set, deletes leave the photos in place.
 
 1. For each account, copy the API key and secret (Cloudinary → Settings → API Keys).
-2. Supabase Dashboard → Edge Functions → Secrets → add `CLOUDINARY_ACCOUNTS`:
+2. Supabase Dashboard → Edge Functions → Secrets → add `CLOUDINARY_ACCOUNTS`
+   (main account first — that is the upload order):
    `{"dk5f1v2ro":{"key":"…","secret":"…"},"dkjqjkc6":{"key":"…","secret":"…"}}`
-3. `npx supabase functions deploy cloudinary`
+3. `npx supabase functions deploy cloudinary` and `npx supabase functions deploy sheets-sync`
 
 ## Status sheet sync (website orders → Google Sheet)
 
