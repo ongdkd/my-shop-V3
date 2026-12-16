@@ -22,7 +22,11 @@
   --radius-lg: 26px;
   --glass: rgba(255, 255, 255, 0.74);
   --glass-line: rgba(255, 255, 255, 0.9);
-  --pink-grad: linear-gradient(135deg, #F27FB0 0%, #E4639B 55%, #D9548E 100%);
+  --primary-rgb: 228, 99, 155;
+  --primary-dark-rgb: 201, 75, 130;
+  --primary-hi: #F27FB0;
+  --primary-lo: #D9548E;
+  --pink-grad: linear-gradient(135deg, var(--primary-hi) 0%, var(--primary) 55%, var(--primary-lo) 100%);
   --heading: 'Mitr', var(--font);
 }
 
@@ -49,7 +53,7 @@ html, body {
 /* Shop logo (img/logo-*): round, with a white ring and a soft pink glow */
 .hub-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .hub-brand-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.shop-logo { flex: none; width: 60px; height: 60px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 4px 14px rgba(228, 99, 155, 0.28); object-fit: cover; }
+.shop-logo { flex: none; width: 60px; height: 60px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 4px 14px rgba(var(--primary-rgb), 0.28); object-fit: cover; }
 .shop-logo.sm { width: 34px; height: 34px; border-width: 2px; }
 .st-head .shop-logo { width: 52px; height: 52px; }
 
@@ -108,7 +112,7 @@ th { background: var(--primary); }
 #productTable:not(.grid-mode) tbody tr { background: rgba(255, 255, 255, 0.8); }
 #productTable.grid-mode tr { border-radius: 20px; border-color: var(--glass-line); background: #fff; box-shadow: var(--shadow-sm); }
 .add-to-cart-btn, #productTable.grid-mode .add-to-cart-btn { background: var(--pink-grad); border-radius: 14px; }
-.add-to-cart-btn:hover { background: var(--pink-grad); box-shadow: 0 6px 16px rgba(228, 99, 155, 0.35); }
+.add-to-cart-btn:hover { background: var(--pink-grad); box-shadow: 0 6px 16px rgba(var(--primary-rgb), 0.35); }
 @media (hover: none) { .add-to-cart-btn:hover { background: var(--pink-grad); } }
 .dep-toggle { border-radius: 14px; }
 .option-chip { border-radius: 999px; }
@@ -118,17 +122,17 @@ th { background: var(--primary); }
 .side-menu-item.active, .side-menu-item:hover { background: var(--primary-light); }
 .side-menu-item-img, .cart-item-img, .receipt-item-img { border-radius: 14px; }
 .cart-item { background: #fff; border-color: var(--border); border-radius: var(--radius-md); }
-.cart-checkout-btn, #cartBarBtn, .btn-new-order { background: var(--pink-grad); box-shadow: 0 8px 22px rgba(228, 99, 155, 0.32); }
+.cart-checkout-btn, #cartBarBtn, .btn-new-order { background: var(--pink-grad); box-shadow: 0 8px 22px rgba(var(--primary-rgb), 0.32); }
 #cartBarBtn { border-radius: 999px; }
-#bottomBar { background: rgba(255, 255, 255, 0.92); border-top-color: var(--border); box-shadow: 0 -6px 24px rgba(228, 99, 155, 0.12); }
+#bottomBar { background: rgba(255, 255, 255, 0.92); border-top-color: var(--border); box-shadow: 0 -6px 24px rgba(var(--primary-rgb), 0.12); }
 #cartBadge { background: #fff; color: var(--primary-dark); }
 
 /* Summary + confirmation */
-.summary-total-bar { background: var(--primary-light); border-color: rgba(228, 99, 155, 0.25); border-radius: var(--radius-md); }
-.btn-confirm { background: var(--pink-grad); box-shadow: 0 8px 22px rgba(228, 99, 155, 0.32); }
+.summary-total-bar { background: var(--primary-light); border-color: rgba(var(--primary-rgb), 0.25); border-radius: var(--radius-md); }
+.btn-confirm { background: var(--pink-grad); box-shadow: 0 8px 22px rgba(var(--primary-rgb), 0.32); }
 #confirmation { background: transparent; }
 .card { background: var(--glass); border-color: var(--glass-line); border-radius: var(--radius-lg); }
-.btn-download { background: var(--pink-grad); box-shadow: 0 4px 12px rgba(228, 99, 155, 0.28); }
+.btn-download { background: var(--pink-grad); box-shadow: 0 4px 12px rgba(var(--primary-rgb), 0.28); }
 .confirmation-header h2 { font-family: var(--heading); font-weight: 500; color: var(--primary-dark); }
 
 /* ── Status page ── */
@@ -148,3 +152,10 @@ th { background: var(--primary); }
 .st-card-name { font-family: var(--heading); font-weight: 500; }
 .st-dialog { border-radius: var(--radius-lg); }
 .st-dialog::backdrop { background: rgba(74, 46, 61, 0.4); }
+
+/* ตั้งค่าร้าน: tagline and contact links (shown only when the shop fills them in) */
+.hub-tagline { margin-top: 2px; font-size: 0.82rem; color: var(--text-2); overflow-wrap: anywhere; }
+.shop-contacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.shop-contacts[hidden] { display: none; }
+.shop-contact { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; background: #fff; border: 1.5px solid var(--border); color: var(--primary-dark); font-size: 0.84rem; font-weight: 600; text-decoration: none; }
+.shop-contact:hover { border-color: var(--primary); }

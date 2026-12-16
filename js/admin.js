@@ -935,7 +935,7 @@ document.addEventListener('keydown', function(e) {
 });
 // ── Hash routing — the URL mirrors the open panel (#/products, #/orders …)
 // so a refresh keeps your place and the back button navigates panels ──
-var VALID_PANELS = ['orderlists', 'orders', 'products', 'status', 'slips', 'restock', 'stock', 'history', 'po', 'tags', 'team'];
+var VALID_PANELS = ['orderlists', 'orders', 'products', 'status', 'slips', 'restock', 'stock', 'history', 'po', 'tags', 'team', 'settings'];
 function panelFromHash() {
   var h = (location.hash || '').replace(/^#\/?/, '');
   return VALID_PANELS.indexOf(h) !== -1 ? h : 'orderlists';
@@ -1681,6 +1681,7 @@ function switchPanel(panel) {
   else if (panel === 'po')         renderPoPanel();
   else if (panel === 'tags')       renderTagsPanel();
   else if (panel === 'team')       renderTeamPanel();
+  else if (panel === 'settings')   renderSettingsPanel();
 }
 function loadAllLists(cb) {
   google.script.run.withSuccessHandler(function(r) {
@@ -11065,6 +11066,8 @@ function openPOSMode(listItem) {
 var NOTIF_POLL_MS = 60000;
 var NOTIF_KEEP = 60;
 var _notif = { events: [], newest: '', loaded: false, title: document.title, audio: null };
+// ตั้งค่าร้าน may rename the shop: keep the count in front of the new title
+document.addEventListener('kaga-shop', function() { _notif.title = document.title; });
 function notifNewer(a, b) { return !b || new Date(a) > new Date(b); }
 // This device's copy (instant), kept in step with the shared one below
 function notifSeen(v) {

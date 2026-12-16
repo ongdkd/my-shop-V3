@@ -7,8 +7,10 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src 'self' https://hbboruauvxywsklffmhn.supabase.co wss://hbboruauvxywsklffmhn.supabase.co https://cdn.jsdelivr.net https://images.weserv.nl">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script>
-// ตั้งค่าร้าน: the shop's cached colours, before first paint (js/api.js keeps the cache fresh)
-(function(){try{var v=JSON.parse(localStorage.getItem('kaga-shop')||'{}').vars||{},c='';for(var k in v)if(/^--[a-z0-9-]{1,40}$/.test(k)&&/^[#(),.%\w\s'"-]{1,120}$/.test(v[k]))c+=k+':'+v[k]+';\n';if(c){var s=document.createElement('style');s.id='kaga-shop-vars';s.textContent='html:root{\n'+c+'}';document.head.appendChild(s);}}catch(e){}})();
+// ตั้งค่าร้าน: the shop's colours (and on customer pages roundness and font) from the cached
+// settings, before first paint. js/api.js refreshes the cache and repaints through KagaShopPaint.
+window.KagaShopPaint=function(c){var p=!/admin|pos/.test(location.pathname),v=Object.assign({},c.vars,p&&c.shopVars),t='',s=document.getElementById('kaga-shop-vars');for(var k in v)if(/^--[a-z0-9-]{1,40}$/.test(k)&&/^[#(),.%\w\s'"-]{1,120}$/.test(v[k]))t+=k+':'+v[k]+';\n';if(t||s){if(!s){s=document.createElement('style');s.id='kaga-shop-vars';document.head.appendChild(s);}s.textContent=t&&'html:root{\n'+t+'}';}if(p&&/^[A-Za-z ]{2,30}$/.test(c.font||'')&&!document.getElementById('kaga-shop-font')){var l=document.createElement('link');l.id='kaga-shop-font';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+c.font.replace(/ /g,'+')+':wght@300;400;500;600;700&display=swap';document.head.appendChild(l);}};
+try{KagaShopPaint(JSON.parse(localStorage.getItem('kaga-shop')||'{}')||{});}catch(e){}
 </script>
 <title>เช็คสถานะ / แจ้งโอน — Kagayaku Shop</title>
 <script>
@@ -21,10 +23,10 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
 <link rel="apple-touch-icon" href="img/logo-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/index.css?v=20261213b">
-<link rel="stylesheet" href="css/status.css?v=20261210e">
-<link rel="stylesheet" href="css/theme-pink.css?v=20261102c">
-<script src="js/season.js?v=xmas-intro-3"></script>
+<link rel="stylesheet" href="css/index.css?v=20261216c">
+<link rel="stylesheet" href="css/status.css?v=20261216c">
+<link rel="stylesheet" href="css/theme-pink.css?v=20261216c">
+<script src="js/season.js?v=20261216c"></script>
 </head>
 <body>
 <main class="st-page">
@@ -55,10 +57,12 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
   </nav>
   <div class="st-head st-glass">
   <div class="hub-brand">
-  <img class="shop-logo" src="img/logo-256.webp" alt="Kagayaku Shop" width="52" height="52">
+  <img class="shop-logo" data-shop-img src="img/logo-256.webp" alt="Kagayaku Shop" width="52" height="52">
   <h1 class="st-title">เช็คสถานะ / แจ้งโอน</h1>
   </div>
+  <p class="hub-tagline" data-shop-text="tagline" hidden></p>
   <p class="st-sub">กรอกชื่อ @ ที่ใช้สั่งซื้อ เพื่อดูสถานะสินค้า เลขพัสดุ และส่งสลิปพร้อมที่อยู่จัดส่ง</p>
+  <nav class="shop-contacts" data-shop-contacts hidden aria-label="ช่องทางติดต่อร้าน"></nav>
 
   <form id="stForm" class="st-search" autocomplete="off">
     <div class="hub-input-group">
@@ -141,10 +145,10 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous"></script>
 <script src="js/config.js?v=20261215k"></script>
-<script src="js/api.js?v=20261216b"></script>
+<script src="js/api.js?v=20261216c"></script>
 <script src="js/couriers.js?v=20261031a"></script>
 <script src="js/thai-address.js?v=20261031c"></script>
 <script src="js/paid.js?v=20261210b"></script>
-<script src="js/status.js?v=20261213b"></script>
+<script src="js/status.js?v=20261216c"></script>
 </body>
 </html>

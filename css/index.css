@@ -387,25 +387,25 @@ button.option-chip{font-family:var(--font);font-size:0.8rem;display:inline-flex;
 .gift-row.next .gift-state { color: var(--primary); }
 .gift-row.out .gift-name, .gift-row.out .gift-state, .gift-row.pass .gift-state { color: var(--text-3); font-weight: 600; }
 .gift-row.out .gift-name { text-decoration: line-through; }
-.gift-bar { height: 8px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px rgba(228,99,155,0.25); overflow: hidden; }
-.gift-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #FFB3D1 0%, #E4639B 100%); transition: width 0.25s ease-out; }
+.gift-bar { height: 8px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px rgba(var(--primary-rgb),0.25); overflow: hidden; }
+.gift-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #FFB3D1 0%, var(--primary) 100%); transition: width 0.25s ease-out; }
 .gift-more { font-size: 0.72rem; color: var(--text-2); }
 .gift-row.win .gift-bar { height: 5px; }
 
 /* Next-gift strip above the cart button */
 #bottomBar { flex-direction: column; gap: 8px; }
 #productTable tr.gn-flash { animation: gnFlash 1.4s ease-out; }
-@keyframes gnFlash { 0%, 40% { box-shadow: 0 0 0 3px #F27FB0; } 100% { box-shadow: 0 0 0 3px transparent; } }
+@keyframes gnFlash { 0%, 40% { box-shadow: 0 0 0 3px var(--primary-hi); } 100% { box-shadow: 0 0 0 3px transparent; } }
 @media (prefers-reduced-motion: reduce) { #productTable tr.gn-flash { animation: none; } }
 
 /* Receipt image viewer: phones that can't download save by long press */
 .rcpt-view { position: fixed; inset: 0; z-index: 3000; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); background: rgba(74,46,61,0.82); overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .rcpt-view-tip { flex: none; padding: 10px 16px; border-radius: 16px; background: #fff; color: var(--text); font-size: 0.9rem; font-weight: 600; text-align: center; line-height: 1.45; }
-.rcpt-view-tip b { color: #C94B82; }
+.rcpt-view-tip b { color: var(--primary-dark); }
 .rcpt-view img { flex: none; width: 100%; max-width: 460px; border-radius: 14px; background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.3); -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
 .rcpt-view-btns { flex: none; display: flex; gap: 10px; width: 100%; max-width: 460px; }
 .rcpt-view-btns button { flex: 1; min-height: 46px; border: none; border-radius: 999px; font: 700 0.92rem var(--font); cursor: pointer; }
-.rcpt-share { background: linear-gradient(135deg, #F27FB0 0%, #E4639B 55%, #D9548E 100%); color: #fff; }
+.rcpt-share { background: linear-gradient(135deg, var(--primary-hi) 0%, var(--primary) 55%, var(--primary-lo) 100%); color: #fff; }
 .rcpt-close { background: #fff; color: var(--text-2); }
 
 .gift-earned { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--success-light); border: 1.5px solid var(--success); }
@@ -468,7 +468,7 @@ body.has-gift-nudge .table-container { padding-bottom: 130px; }
 .qr-link { display: block; width: min(280px, 100%); margin: 14px auto 6px; border-radius: var(--radius-md); overflow: hidden; background: #fff; box-shadow: var(--shadow-md); }
 .qr-link .qr-code { width: 100%; height: auto; margin: 0; box-shadow: none; border-radius: 0; -webkit-touch-callout: default; }
 .qr-hint { text-align: center; font-size: 0.76rem; color: var(--text-3); margin: 0 0 12px; }
-.btn-send-slip { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; margin: 4px 0 14px; padding: 0 18px; border-radius: 999px; background: linear-gradient(135deg, #F27FB0 0%, #E4639B 55%, #D9548E 100%); color: #fff; font-weight: 700; font-size: 0.95rem; text-decoration: none; box-shadow: 0 8px 22px rgba(228, 99, 155, 0.32); }
+.btn-send-slip { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; margin: 4px 0 14px; padding: 0 18px; border-radius: 999px; background: linear-gradient(135deg, var(--primary-hi) 0%, var(--primary) 55%, var(--primary-lo) 100%); color: #fff; font-weight: 700; font-size: 0.95rem; text-decoration: none; box-shadow: 0 8px 22px rgba(var(--primary-rgb), 0.32); }
 /* Discounts */
 .prod-price-cell .was-price{display:block;font-size:.78em;font-weight:500;color:#9B8590;text-decoration-thickness:1.5px;}
 .prod-price-cell .sale-price{display:block;color:#D6304A;font-weight:800;}

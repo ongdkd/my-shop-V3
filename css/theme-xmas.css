@@ -15,7 +15,7 @@
   top: -40%;
   transform: rotate(-8deg);
   pointer-events: none;
-  filter: drop-shadow(0 2px 3px rgba(201, 75, 130, 0.28));
+  filter: drop-shadow(0 2px 3px rgba(var(--primary-dark-rgb), 0.28));
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 70'%3E%3Cpath d='M10 52C14 24 36 6 60 8c16 1 27 10 31 22l-9 4c-4-8-10-11-16-10 8 7 16 16 20 28z' fill='%23E4639B'/%3E%3Cpath d='M60 8c16 1 27 10 31 22l-9 4c-4-8-10-11-16-10-2-6-4-11-6-16z' fill='%23C94B82'/%3E%3Crect x='3' y='47' width='94' height='19' rx='9.5' fill='%23fff' stroke='%23F2C3D7' stroke-width='2'/%3E%3Ccircle cx='89' cy='35' r='9' fill='%23fff' stroke='%23F2C3D7' stroke-width='2'/%3E%3C/svg%3E") no-repeat center / contain;
 }
 /* Room above each logo so the hat isn't cut off by the page container */
@@ -28,7 +28,7 @@
   border: 3px solid transparent;
   background:
     linear-gradient(#FFFAFC, #FFFAFC) padding-box,
-    repeating-linear-gradient(-45deg, #E4639B 0 7px, #FFFFFF 7px 14px) border-box;
+    repeating-linear-gradient(-45deg, var(--primary) 0 7px, #FFFFFF 7px 14px) border-box;
 }
 
 /* Snow falling inside the banners: two tiles of flakes drifting down at different speeds */
@@ -105,8 +105,8 @@
   white-space: nowrap;
   color: #fff;
   border-radius: 999px;
-  background: repeating-linear-gradient(-45deg, #E4639B 0 6px, #EE7FAE 6px 12px);
-  box-shadow: 0 2px 6px rgba(228, 99, 155, 0.3);
+  background: repeating-linear-gradient(-45deg, var(--primary) 0 6px, #EE7FAE 6px 12px);
+  box-shadow: 0 2px 6px rgba(var(--primary-rgb), 0.3);
 }
 
 /* Gentle snow drifting over the whole shop and status pages. One tall layer moved with

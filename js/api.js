@@ -440,11 +440,14 @@
       s = s.replace(/[\u0000-\u0009\u000b-\u001f\u007f<>]/g, '').trim();
       return PROFILE_RULES.count(s) <= max && s.length <= max * 4 ? s : null;
     }
-    var T = function (d, max, lines) { return { d: d, ok: function (v) { return text(v, max, lines); } }; };
+    // text up to max letters; need = can't be left empty
+    var T = function (d, max, lines, need) { return { d: d, ok: function (v) { v = text(v, max, lines); return need && !v ? null : v; } }; };
     var B = function (d) { return { d: d, ok: function (v) { return typeof v === 'boolean' ? v : null; } }; };
     var C = function (d) { return { d: d, ok: function (v) { return COLOR.test(String(v)) ? String(v).toUpperCase() : null; } }; };
     var E = function (d, of) { return { d: d, ok: function (v) { return of.indexOf(v) >= 0 ? v : null; } }; };
     var R = function (d, re) { return { d: d, ok: function (v) { v = String(v == null ? '' : v).trim(); return v === '' || re.test(v) ? v : null; } }; };
+    // a picture field: empty = back to the shop's own default picture
+    var P = function (d) { return { d: d, ok: function (v) { v = String(v == null ? '' : v).trim(); return v === '' ? d : PIC.test(v) ? v : null; } }; };
     var N = function (d, lo, hi) { return { d: d, ok: function (v) { return typeof v === 'number' && v >= lo && v <= hi ? Math.round(v) : null; } }; };
     var TAB_IDS = ['pay', 'arrive', 'balance', 'ship', 'done'];
     var TABS = {
@@ -469,13 +472,13 @@
     };
     var SPEC = {
       info: {
-        name: T('Kagayaku Shop', 40), shortName: T('Order Hub', 12), tagline: T('', 80),
-        logo: R('img/logo-256.webp', PIC), icon: R('img/logo-512.png', PIC),
+        name: T('Kagayaku Shop', 40, false, true), shortName: T('Order Hub', 12, false, true), tagline: T('', 80),
+        logo: P('img/logo-256.webp'), icon: P('img/logo-512.png'),
         line: R('', LINK), facebook: R('', LINK), instagram: R('', LINK), tiktok: R('', LINK),
         phone: R('', /^0[0-9]{8,9}$/), address: T('', 200, true)
       },
       theme: {
-        preset: E('pink', ['pink', 'custom']), primary: C('#E4639B'), accent: C('#FF8FB8'),
+        preset: E('pink', ['pink', 'sky', 'mint', 'lavender', 'peach', 'mono', 'custom']), primary: C('#E4639B'), accent: C('#FF8FB8'),
         bg: C('#FFF3F8'), text: C('#4A2E3D'), radius: N(18, 0, 28),
         font: E('Noto Sans Thai', ['Noto Sans Thai', 'Prompt', 'Sarabun'])
       },
@@ -486,7 +489,7 @@
       status: { tabs: TABS, slipUpload: B(true) },
       payment: {
         bank: T('ธนาคารกสิกร', 40), accountName: T('ปิยธิดา ก.', 60), accountNo: R('094-8-44664-2', /^[0-9][0-9-]{5,19}$/),
-        truemoney: R('0802927553', /^0[0-9]{9}$/), qr: R('img/pay-qr.png?v=2', PIC),
+        truemoney: R('0802927553', /^0[0-9]{9}$/), qr: P('img/pay-qr.png?v=2'),
         howTo: T('', 300, true), depositWord: T('มัดจำ', 20)
       },
       season: {
@@ -532,7 +535,56 @@
       }
       return out;
     }
-    return { SPEC: SPEC, PRIVATE: PRIVATE, sections: Object.keys(SPEC), defaults: defaults, clean: clean, merged: merged };
+    // ── สีและธีม: presets, and the CSS variables the pages use, made from 4 colours ──
+    var PRESETS = {
+      pink: { label: 'ชมพู (ค่าเริ่มต้น)', primary: '#E4639B', accent: '#FF8FB8', bg: '#FFF3F8', text: '#4A2E3D' },
+      sky: { label: 'ฟ้า', primary: '#2F80D0', accent: '#7CC4FF', bg: '#F2F8FF', text: '#1F3247' },
+      mint: { label: 'มิ้นต์', primary: '#17876A', accent: '#5CD6B0', bg: '#F0FAF6', text: '#1D3A31' },
+      lavender: { label: 'ลาเวนเดอร์', primary: '#8257CC', accent: '#B79CF2', bg: '#F6F2FE', text: '#33284A' },
+      peach: { label: 'พีช', primary: '#D0592B', accent: '#FFB08A', bg: '#FFF5F0', text: '#4A3028' },
+      mono: { label: 'ขาวดำ', primary: '#333333', accent: '#888888', bg: '#F7F7F7', text: '#1A1A1A' }
+    };
+    function rgb(c) { return [1, 3, 5].map(function (i) { return parseInt(c.slice(i, i + 2), 16); }); }
+    function mix(a, b, t) {
+      var x = rgb(a), y = rgb(b);
+      return '#' + x.map(function (v, i) { var n = Math.round(v + (y[i] - v) * t).toString(16); return n.length < 2 ? '0' + n : n; }).join('').toUpperCase();
+    }
+    // WCAG contrast ratio (1–21): text needs 4.5, white on a button 3 (large bold text)
+    function contrast(a, b) {
+      var L = function (c) { var v = rgb(c).map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+      var p = L(a), q = L(b);
+      return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05);
+    }
+    // → { vars (every page), shopVars (customer pages: roundness, font), font }; empty = today's look.
+    // all = make every variable even where it matches today (the admin's preview)
+    function themeVars(t, all) {
+      var d = all ? {} : defaults('theme'), out = { vars: {}, shopVars: {}, font: '' };
+      if (t.primary !== d.primary || t.accent !== d.accent || t.bg !== d.bg || t.text !== d.text) {
+        var p = t.primary, dark = mix(p, '#000000', 0.13), a = function (c, o) { return 'rgba(' + rgb(c).join(', ') + ', ' + o + ')'; };
+        out.vars = {
+          '--primary': p, '--primary-light': mix(p, '#FFFFFF', 0.86), '--primary-dark': dark,
+          '--primary-hi': mix(p, '#FFFFFF', 0.2), '--primary-lo': mix(p, '#000000', 0.06),
+          '--primary-rgb': rgb(p).join(', '), '--primary-dark-rgb': rgb(dark).join(', '),
+          '--accent': t.accent, '--bg': t.bg, '--surface-2': mix(t.bg, '#FFFFFF', 0.5),
+          '--text': t.text, '--text-2': mix(t.text, t.bg, 0.35), '--text-3': mix(t.text, t.bg, 0.58),
+          '--border': mix(p, t.bg, 0.84), '--border-strong': mix(p, t.bg, 0.72),
+          '--shadow-sm': '0 4px 14px ' + a(p, 0.1), '--shadow-md': '0 12px 30px ' + a(p, 0.18),
+          '--pink-grad': 'linear-gradient(135deg, ' + mix(p, '#FFFFFF', 0.2) + ' 0%, ' + p + ' 55%, ' + mix(p, '#000000', 0.06) + ' 100%)'
+        };
+      }
+      if (t.radius !== d.radius) out.shopVars = { '--radius-sm': Math.round(t.radius * 2 / 3) + 'px', '--radius-md': t.radius + 'px', '--radius-lg': Math.round(t.radius * 13 / 9) + 'px' };
+      if (t.font !== d.font) { out.shopVars['--font'] = "'" + t.font + "', 'Sora', sans-serif"; out.font = t.font; }
+      return out;
+    }
+    // Warnings for the colours card (Thai, shown under the colours)
+    function themeWarnings(t) {
+      var w = [];
+      if (contrast(t.text, t.bg) < 4.5) w.push('สีตัวอักษรกับสีพื้นหลังใกล้กันเกินไป อ่านยาก (ควรต่างกันอย่างน้อย 4.5 เท่า ตอนนี้ ' + contrast(t.text, t.bg).toFixed(1) + ')');
+      if (contrast('#FFFFFF', t.primary) < 3) w.push('ตัวอักษรสีขาวบนปุ่มสีหลักอ่านยาก (ควรต่างกันอย่างน้อย 3 เท่า ตอนนี้ ' + contrast('#FFFFFF', t.primary).toFixed(1) + ') ลองใช้สีหลักที่เข้มขึ้น');
+      return w;
+    }
+    return { SPEC: SPEC, PRIVATE: PRIVATE, sections: Object.keys(SPEC), defaults: defaults, clean: clean, merged: merged,
+      PRESETS: PRESETS, themeVars: themeVars, themeWarnings: themeWarnings, contrast: contrast, mix: mix };
   })();
   window.KagaShopRules = SHOP_RULES;
 
@@ -547,11 +599,68 @@
     if (r.error) throw new Error(r.error.message);
     var pub = r.data && typeof r.data === 'object' ? r.data : {};
     if (JSON.stringify(shopCache().s || {}) === JSON.stringify(pub)) return window.KagaShop;
-    try { localStorage.setItem(SHOP_CACHE, JSON.stringify({ s: pub, vars: {} })); } catch (e) { /* private mode: no cache */ }
     window.KagaShop = SHOP_RULES.merged(pub);
+    var cache = Object.assign({ s: pub }, SHOP_RULES.themeVars(window.KagaShop.theme));
+    try { localStorage.setItem(SHOP_CACHE, JSON.stringify(cache)); } catch (e) { /* private mode: no cache */ }
+    if (window.KagaShopPaint) window.KagaShopPaint(cache); // the <head> script's painter: colours now, not next visit
+    applyShop(window.KagaShop);
     document.dispatchEvent(new CustomEvent('kaga-shop', { detail: window.KagaShop }));
     return window.KagaShop;
   }
+
+  // ข้อมูลร้าน on the page: elements marked data-shop-text (name / shortName / tagline),
+  // data-shop-img (logo), data-shop-contacts; the tab title, icons and home-screen app.
+  // Text goes in as text only. With nothing saved this leaves the page as it is.
+  function applyShop(s) {
+    if (typeof document === 'undefined' || !document.documentElement) return; // (loaded by the scripts/ checks)
+    var D = SHOP_RULES.merged({}), info = s.info, de = document.documentElement;
+    var all = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+    var square = function (u, n) { return /^https:\/\/res\.cloudinary\.com\//.test(u) ? u.replace('/image/upload/', '/image/upload/c_fill,w_' + n + ',h_' + n + ',f_png/') : u; };
+    if (!de.hasAttribute('data-title0')) de.setAttribute('data-title0', document.title);
+    document.title = de.getAttribute('data-title0').split(D.info.name).join(info.name).split(D.info.shortName).join(info.shortName);
+    all('[data-shop-text]').forEach(function (el) {
+      var v = info[el.getAttribute('data-shop-text')] || '';
+      if (el.textContent !== v) el.textContent = v;
+      el.hidden = !v;
+    });
+    all('img[data-shop-img]').forEach(function (img) {
+      var u = info.logo === D.info.logo ? D.info.logo : window.cdnThumb(info.logo, 256);
+      if (img.getAttribute('src') !== u) img.setAttribute('src', u);
+      if (img.alt) img.alt = info.name;
+    });
+    all('[data-shop-contacts]').forEach(function (box) {
+      box.textContent = '';
+      [['line', 'LINE'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['phone', 'โทร ' + info.phone]].forEach(function (c) {
+        if (!info[c[0]]) return;
+        var a = document.createElement('a');
+        a.className = 'shop-contact'; a.textContent = c[1];
+        a.href = c[0] === 'phone' ? 'tel:' + info.phone : info[c[0]];
+        if (c[0] !== 'phone') { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+        box.appendChild(a);
+      });
+      box.hidden = !box.children.length;
+    });
+    var meta = function (name, v) { var m = document.querySelector('meta[name="' + name + '"]'); if (m && v) m.setAttribute('content', v); };
+    if (s.theme.primary !== D.theme.primary) meta('theme-color', s.theme.primary);
+    if (info.shortName !== D.info.shortName) meta('apple-mobile-web-app-title', info.shortName);
+    if (info.icon !== D.info.icon) {
+      all('link[rel="icon"]').forEach(function (l) { l.href = square(info.icon, 64); });
+      all('link[rel="apple-touch-icon"]').forEach(function (l) { l.href = square(info.icon, 180); });
+    }
+    // The home-screen app (admin / POS): made here when anything in it differs from admin.webmanifest
+    var man = document.querySelector('link[rel="manifest"]');
+    if (man && (info.name !== D.info.name || info.shortName !== D.info.shortName || info.icon !== D.info.icon || s.theme.primary !== D.theme.primary || s.theme.bg !== D.theme.bg)) {
+      var abs = function (u) { return new URL(u, location.href).href; };
+      man.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify({
+        id: abs('admin.html'), name: info.shortName + ' Admin', short_name: info.shortName, description: 'จัดการระบบสั่งซื้อ ' + info.name,
+        lang: 'th', start_url: abs('admin.html'), scope: abs('./'), display: 'standalone',
+        background_color: s.theme.bg, theme_color: s.theme.primary,
+        icons: [192, 512].map(function (n) { return { src: abs(info.icon === D.info.icon ? 'img/logo-' + n + '.png' : square(info.icon, n)), sizes: n + 'x' + n, type: 'image/png' }; })
+      }));
+    }
+  }
+  // The cached settings right away (this script runs at the end of <body>), then the server's
+  applyShop(window.KagaShop);
   // Before the migration is run the call fails: the pages just keep today's look
   if (sb) refreshShop().catch(function () {});
   function profileOf(u) {

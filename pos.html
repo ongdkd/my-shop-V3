@@ -4,11 +4,13 @@
 <meta charset="UTF-8">
 <!-- Only this site, Supabase and the CDNs below may run scripts; customer pages may only
      talk to those (inline handlers are still allowed: the pages use them) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src 'self' https://hbboruauvxywsklffmhn.supabase.co wss://hbboruauvxywsklffmhn.supabase.co https:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self' data:; connect-src 'self' https://hbboruauvxywsklffmhn.supabase.co wss://hbboruauvxywsklffmhn.supabase.co https:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script>
-// ตั้งค่าร้าน: the shop's cached colours, before first paint (js/api.js keeps the cache fresh)
-(function(){try{var v=JSON.parse(localStorage.getItem('kaga-shop')||'{}').vars||{},c='';for(var k in v)if(/^--[a-z0-9-]{1,40}$/.test(k)&&/^[#(),.%\w\s'"-]{1,120}$/.test(v[k]))c+=k+':'+v[k]+';\n';if(c){var s=document.createElement('style');s.id='kaga-shop-vars';s.textContent='html:root{\n'+c+'}';document.head.appendChild(s);}}catch(e){}})();
+// ตั้งค่าร้าน: the shop's colours (and on customer pages roundness and font) from the cached
+// settings, before first paint. js/api.js refreshes the cache and repaints through KagaShopPaint.
+window.KagaShopPaint=function(c){var p=!/admin|pos/.test(location.pathname),v=Object.assign({},c.vars,p&&c.shopVars),t='',s=document.getElementById('kaga-shop-vars');for(var k in v)if(/^--[a-z0-9-]{1,40}$/.test(k)&&/^[#(),.%\w\s'"-]{1,120}$/.test(v[k]))t+=k+':'+v[k]+';\n';if(t||s){if(!s){s=document.createElement('style');s.id='kaga-shop-vars';document.head.appendChild(s);}s.textContent=t&&'html:root{\n'+t+'}';}if(p&&/^[A-Za-z ]{2,30}$/.test(c.font||'')&&!document.getElementById('kaga-shop-font')){var l=document.createElement('link');l.id='kaga-shop-font';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+c.font.replace(/ /g,'+')+':wght@300;400;500;600;700&display=swap';document.head.appendChild(l);}};
+try{KagaShopPaint(JSON.parse(localStorage.getItem('kaga-shop')||'{}')||{});}catch(e){}
 </script>
 <link rel="icon" type="image/png" href="img/logo-64.png">
 <link rel="apple-touch-icon" href="img/logo-180.png">
@@ -34,7 +36,7 @@ var __posQuery = new URLSearchParams(location.search);
 var POS_INIT_SHEET_ID  = __posQuery.get('sheetId')  || '';
 var POS_INIT_LIST_NAME = __posQuery.get('listName') || 'POS';
 </script>
-<link rel="stylesheet" href="css/pos.css?v=20261122za">
+<link rel="stylesheet" href="css/pos.css?v=20261216c">
 <link rel="stylesheet" href="css/profile.css?v=20261216a">
 </head>
 <body>
@@ -60,7 +62,7 @@ var POS_INIT_LIST_NAME = __posQuery.get('listName') || 'POS';
     <button class="pos-back-btn" id="posBackBtn" onclick="posGoBack()">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
     </button>
-    <img class="pos-logo" src="img/logo-256.webp" alt="" width="38" height="38">
+    <img class="pos-logo" data-shop-img src="img/logo-256.webp" alt="" width="38" height="38">
     <div class="pos-topbar-center">
       <div class="pos-topbar-title" id="posTitle">POS — เลือกสินค้า</div>
       <div class="pos-topbar-sub" id="posSub">เพิ่มสินค้าเข้าตะกร้า</div>
@@ -217,7 +219,7 @@ var POS_INIT_LIST_NAME = __posQuery.get('listName') || 'POS';
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous"></script>
 <script src="js/config.js?v=20261215k"></script>
-<script src="js/api.js?v=20261216b"></script>
+<script src="js/api.js?v=20261216c"></script>
 <script>
 // Guard: POS is admin-only — send signed-out visitors to the login page
 // instead of showing a half-working interface with an error overlay
