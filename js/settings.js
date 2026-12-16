@@ -420,6 +420,148 @@
     return c.el;
   }
 
+  // ── 6. ธีมตามเทศกาล ──
+  var MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  // A day of the year (MM-DD) as day + month drop-downs, bound to v[key]
+  function dayOfYear(v, key, label, changed) {
+    var wrap = keyed(key, h('div', 'set-field'));
+    wrap.appendChild(h('span', 'set-label', label));
+    var row = h('div', 'set-color');
+    var day = h('select', 'set-input'), mon = h('select', 'set-input');
+    day.setAttribute('aria-label', label + ' (วันที่)'); mon.setAttribute('aria-label', label + ' (เดือน)');
+    for (var i = 1; i <= 31; i++) { var o = h('option', '', String(i)); o.value = ('0' + i).slice(-2); day.appendChild(o); }
+    MONTHS.forEach(function (m, i) { var o = h('option', '', m); o.value = ('0' + (i + 1)).slice(-2); mon.appendChild(o); });
+    mon.value = v[key].slice(0, 2); day.value = v[key].slice(3);
+    day.onchange = mon.onchange = function () { v[key] = mon.value + '-' + day.value; changed(); };
+    row.appendChild(day); row.appendChild(mon);
+    wrap.appendChild(row);
+    return wrap;
+  }
+  function seasonCard(start) {
+    var v = JSON.parse(JSON.stringify(start));
+    var c = card('season', '🎄', 'ธีมตามเทศกาล', 'Advanced', 'ธีมพิเศษบนหน้าสั่งซื้อ หน้าเช็คสถานะ และหน้าแอดมิน (ชุดของ Faye ด้วย) ตอนนี้มีคริสต์มาส',
+      function () { return v; }, function (now) { c.el.replaceWith(seasonCard(now)); });
+    var now = h('p', 'set-hint');
+    function draw() {
+      var d = new Date(), md = ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+      var inDates = v.xmasFrom <= v.xmasTo ? md >= v.xmasFrom && md <= v.xmasTo : md >= v.xmasFrom || md <= v.xmasTo;
+      var on = v.xmas === 'on' || (v.xmas === 'auto' && inDates);
+      now.textContent = 'ตอนนี้ (' + d.getDate() + ' ' + MONTHS[d.getMonth()] + '): ธีมคริสต์มาส' + (on ? 'เปิดอยู่' : 'ปิดอยู่') + ' · ลูกค้าเห็นเมื่อเปิดหน้าร้านครั้งถัดไป';
+      dates.hidden = v.xmas !== 'auto';
+    }
+    c.body.appendChild(h('div', 'set-sub', '🎅 คริสต์มาส'));
+    var grid = h('div', 'set-grid');
+    grid.appendChild(keyed('xmas', field('เปิดธีม', choose(v, 'xmas', [['auto', 'อัตโนมัติตามวันที่ (ค่าเริ่มต้น)'], ['on', 'เปิดตลอด'], ['off', 'ปิด']], function () { draw(); }))));
+    var dates = h('div', 'set-grid set-span');
+    dates.appendChild(dayOfYear(v, 'xmasFrom', 'เริ่ม', function () { draw(); }));
+    dates.appendChild(dayOfYear(v, 'xmasTo', 'ถึง', function () { draw(); }));
+    grid.appendChild(dates);
+    c.body.appendChild(grid);
+    c.body.appendChild(check(v, 'xmasIntro', 'เปิดม่านต้อนรับครั้งแรกของปี (ลูกค้าเห็นครั้งเดียวต่อปี)'));
+    c.body.appendChild(now);
+    var look = h('a', 'set-link', '👀 ดูตัวอย่างธีมคริสต์มาสบนหน้าร้าน (แท็บใหม่)');
+    look.href = 'index.html?theme=xmas&xmasIntro=1'; look.target = '_blank'; look.rel = 'noopener';
+    c.body.appendChild(look);
+    draw();
+    return c.el;
+  }
+
+  // ── 7. ผู้ช่วย (Faye) ──
+  function fayeCard(start) {
+    var v = JSON.parse(JSON.stringify(start));
+    var c = card('faye', '🧑‍🎤', 'ผู้ช่วย (Faye)', 'Premium', 'ตัวการ์ตูนผู้ช่วยมุมจอ หน้าไหนที่ปิดไว้จะไม่โหลดตัวและรูปของเขาเลย แชทถามข้อมูลร้านมีในหน้าแอดมินเท่านั้น',
+      function () { return v; }, function (now) { c.el.replaceWith(fayeCard(now)); });
+    var pages = h('div', 'set-sub-box');
+    function draw() {
+      pages.hidden = !v.on;
+      screen.className = 'set-pv-screen ' + (v.corner === 'bl' ? 'bl' : 'br');
+      dot.className = 'set-pv-faye ' + v.size;
+      dot.textContent = (v.name || 'Faye').slice(0, 1);
+      say.textContent = v.greeting || 'สวัสดีครับ ผม ' + (v.name || 'Faye') + ' เองครับ';
+    }
+    c.body.appendChild(check(v, 'on', 'เปิดใช้ผู้ช่วย', draw));
+    pages.appendChild(h('span', 'set-label', 'แสดงที่หน้า'));
+    [['onIndex', 'หน้าสั่งซื้อ'], ['onStatus', 'หน้าเช็คสถานะ'], ['onAdmin', 'หน้าแอดมิน (มีแชท)'], ['onPos', 'หน้า POS']].forEach(function (p) {
+      pages.appendChild(check(v, p[0], p[1]));
+    });
+    c.body.appendChild(pages);
+    var grid = h('div', 'set-grid');
+    grid.appendChild(keyed('name', field('ชื่อที่แสดง *', box(v, 'name', { max: 20 }, draw), 'ไม่เกิน 20 ตัวอักษร ใช้ในหน้าแอดมินและในแชท')));
+    grid.appendChild(keyed('greeting', field('คำทักทาย', box(v, 'greeting', { max: 120, placeholder: 'เช่น ยินดีต้อนรับค่ะ สั่งของได้เลยนะ' }, draw), 'หน้าร้าน: พูดตอนเข้าเว็บครั้งแรกและตอนแตะ · แอดมิน: ตอนเปิดแชท · เว้นว่าง = แบบเดิม')));
+    grid.appendChild(keyed('size', field('ขนาด', choose(v, 'size', [['s', 'เล็ก'], ['m', 'กลาง (ค่าเริ่มต้น)'], ['l', 'ใหญ่']], draw))));
+    grid.appendChild(keyed('corner', field('มุมจอ', choose(v, 'corner', [['br', 'ขวาล่าง (ค่าเริ่มต้น)'], ['bl', 'ซ้ายล่าง']], draw), 'ในหน้าแอดมินลากย้ายเองได้ และกด “กลับมุม” เพื่อกลับมาที่นี่')));
+    c.body.appendChild(grid);
+    c.body.appendChild(keyed('note', field('บุคลิก / สิ่งที่อยากให้รู้ (ส่งให้ AI ตอนแชท)', box(v, 'note', { lines: 4, max: 500, placeholder: 'เช่น ร้านเราขายของสะสมอนิเมะ พูดสุภาพหน่อย เรียกเจ้าของว่าพี่' }), 'ใช้ในแชทหน้าแอดมินเท่านั้น ลูกค้าไม่เห็น · ไม่เกิน 500 ตัวอักษร')));
+    var pv = h('div', 'set-preview');
+    pv.appendChild(h('div', 'set-preview-label', 'ตัวอย่างตำแหน่งและขนาด'));
+    var screen = h('div', 'set-pv-screen'), dot = h('span', 'set-pv-faye'), say = h('span', 'set-pv-say');
+    screen.appendChild(say); screen.appendChild(dot);
+    pv.appendChild(screen);
+    c.body.appendChild(pv);
+    draw();
+    return c.el;
+  }
+
+  // ── 8. ระบบอัตโนมัติ (not part of 'shop': each switch is its own app_settings key) ──
+  function autoCard() {
+    var c = h('section', 'section-card set-card');
+    c.id = 'set-auto';
+    var head = h('div', 'section-card-header');
+    var t = h('div', 'section-card-title');
+    t.appendChild(document.createTextNode('⚙️ ระบบอัตโนมัติ '));
+    t.appendChild(h('span', 'set-tier ' + TIER.Advanced, 'Advanced'));
+    head.appendChild(t); c.appendChild(head);
+    c.appendChild(h('p', 'set-desc', 'สถานะของระบบที่ต่อกับบริการภายนอก รหัสลับ (secret) อยู่ใน Supabase เท่านั้น หน้านี้บอกแค่ว่าตั้งแล้วหรือยัง'));
+    var body = h('div', 'set-body');
+    body.appendChild(makeSpinner());
+    c.appendChild(body);
+    apiCall('adminAutomation').then(function (res) {
+      body.textContent = '';
+      if (res.status !== 'Success') { body.appendChild(h('p', 'set-warn', '⚠️ ' + (res.message || 'โหลดไม่สำเร็จ'))); return; }
+      var sec = res.secrets;
+      if (!sec) body.appendChild(h('p', 'set-warn', '⚠️ ยังเช็กรหัสลับไม่ได้: ต้อง deploy Edge Function “shop-status” ก่อน'));
+      function row(icon, name, ok, lines, control) {
+        var r = h('div', 'set-auto-row');
+        var top = h('div', 'set-auto-top');
+        top.appendChild(h('span', 'set-auto-name', icon + ' ' + name));
+        top.appendChild(h('span', 'set-pill ' + (ok === true ? 'ok' : ok === false ? 'bad' : 'unk'), ok === true ? 'พร้อมใช้' : ok === false ? 'ยังไม่ได้ตั้งค่า' : 'ไม่ทราบ'));
+        r.appendChild(top);
+        lines.forEach(function (l) { if (l) r.appendChild(h('div', 'set-hint', l)); });
+        if (control) r.appendChild(control);
+        body.appendChild(r);
+      }
+      var known = function (k) { return sec ? sec[k] : null; };
+      // 1. Slip check: the one with a switch in the code (app_settings 'slip_verify')
+      var sw = { on: res.slipOn };
+      var slip = check(sw, 'on', 'ตรวจสลิปอัตโนมัติเมื่อลูกค้าส่งสลิป', function () {
+        var box = slip.querySelector('input');
+        box.disabled = true;
+        apiCall('adminSetSlipVerify', sw.on).then(function (r) {
+          box.disabled = false;
+          if (r.status !== 'Success') { sw.on = !sw.on; box.checked = sw.on; toast(r.message || 'บันทึกไม่สำเร็จ', 'error'); return; }
+          toast(r.on ? 'เปิดตรวจสลิปอัตโนมัติแล้ว' : 'ปิดตรวจสลิปอัตโนมัติแล้ว — สลิปใหม่รอแอดมินตรวจเอง', 'success');
+        });
+      });
+      row('🧾', 'ตรวจสลิปอัตโนมัติ (SlipOK)', known('slip'),
+        ['ใช้ SLIPOK_API_KEY และ SLIPOK_BRANCH_ID', sec && !sec.slip && res.slipOn ? '⚠️ เปิดอยู่แต่ยังไม่มีรหัส สลิปจะตรวจไม่ผ่าน ต้องตรวจเอง' : ''], slip);
+      // 2. Status sheet
+      var L = res.sheetsLast, when = L && new Date(L.at).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      row('📊', 'อัปเดตชีตสถานะ (Google Sheets)', known('sheets'), [
+        'ใช้ GOOGLE_SERVICE_ACCOUNT และ SHEETS_SYNC_KEY · ' + (res.sheet ? 'ผูกชีตแล้ว' : 'ยังไม่ได้ผูกชีต (ปุ่ม “อัปเดตชีตสถานะ” ในหน้าคำสั่งซื้อ)'),
+        L ? 'ครั้งล่าสุด ' + when + (L.auto ? ' (อัตโนมัติ)' : ' (กดเอง)') + (L.error ? ' · ไม่สำเร็จ: ' + L.error : ' · สำเร็จ') : 'ยังไม่เคยอัปเดต',
+        'อัปเดตอัตโนมัติทุก 15 นาทีด้วยตัวตั้งเวลาใน Supabase (เปิด/ปิดที่นั่น)'
+      ]);
+      // 3. iShip
+      row('📦', 'iShip (ใบปะหน้า / เรียกขนส่ง)', known('iship'), [
+        'ใช้ ISHIP_TOKEN · ' + (res.ishipSender ? 'ตั้งที่อยู่ผู้ส่งแล้ว' : 'ยังไม่ได้ตั้งที่อยู่ผู้ส่ง'),
+        sec ? (sec.ishipHook ? 'รับสถานะพัสดุจาก iShip อัตโนมัติ (ISHIP_WEBHOOK_KEY) แล้ว' : 'ยังไม่ได้ตั้ง ISHIP_WEBHOOK_KEY: สถานะพัสดุจะไม่อัปเดตเอง') : ''
+      ]);
+      // 4. Faye's chat
+      row('💬', 'แชทกับผู้ช่วย (Gemini)', known('gemini'), ['ใช้ GEMINI_API_KEY (ตัวเดียวกับระบบจำสินค้าจากรูป)']);
+    });
+    return c;
+  }
+
   window.renderSettingsPanel = function () {
     setTopbar('ตั้งค่าร้าน', 'ปรับหน้าร้านเองได้ ไม่ต้องแก้โค้ด');
     el('topbarActions').innerHTML = '';
@@ -441,6 +583,9 @@
       wrap.appendChild(orderCard(res.settings.order));
       wrap.appendChild(statusCard(res.settings.status));
       wrap.appendChild(paymentCard(res.settings.payment));
+      wrap.appendChild(seasonCard(res.settings.season));
+      wrap.appendChild(fayeCard(res.settings.faye));
+      wrap.appendChild(autoCard());
       content.appendChild(wrap);
     });
   };
