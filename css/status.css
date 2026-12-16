@@ -130,9 +130,9 @@ html, body { height: auto; min-height: 100%; overflow: visible; }
 .st-payinfo-name { font-size: 0.76rem; color: var(--text-3); }
 /* On-the-way / delivered parcel: one block under the card's items */
 .st-parcel { padding: 10px 14px; border-top: 1px dashed var(--border); }
-/* Five tabs: on phones the last one takes a full row */
-.st-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-@media (max-width: 520px) { .st-tabs { grid-template-columns: 1fr 1fr; } .st-tabs .st-tab:last-child { grid-column: 1 / -1; } }
+/* One row of tabs (5 unless ตั้งค่าร้าน hides some); on phones two a row, an odd last one takes a full row */
+.st-tabs { grid-template-columns: repeat(var(--st-tabs, 5), minmax(0, 1fr)); }
+@media (max-width: 520px) { .st-tabs { grid-template-columns: 1fr 1fr; } .st-tabs .st-tab:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 
 @media (hover: none), (pointer: coarse) { .st-back { padding: 8px 0; margin-bottom: 4px; } }
 

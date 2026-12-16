@@ -115,7 +115,7 @@
     return out;
   }
   function itemName(o) {
-    return o.product + (o.payType === 'Deposit' ? ' (มัดจำ)' : o.payType === 'Gift' ? ' (ของแถม)' : '');
+    return o.product + (o.payType === 'Deposit' ? ' (' + depWord() + ')' : o.payType === 'Gift' ? ' (ของแถม)' : '');
   }
   // รอชำระเงิน: each item like the shop's order summary — photo, name, the chosen
   // option as a tag, qty × price, and the full price when only a deposit is due.
@@ -145,7 +145,7 @@
     if (n.option) tags.appendChild(h('span', 'st-ptag', n.option));
     if (gift) tags.appendChild(h('span', 'st-ptag gift', 'ของแถม'));
     var plain = extra && extra.plain; // after paying: what and how many, no prices
-    if (dep && !plain) tags.appendChild(h('span', 'st-ptag dep', 'มัดจำ'));
+    if (dep && !plain) tags.appendChild(h('span', 'st-ptag dep', depWord()));
     if (extra && extra.tag) tags.appendChild(h('span', 'st-ptag round', extra.tag));
     if (tags.children.length) main.appendChild(tags);
     var line = h('div', 'st-pline');
@@ -171,6 +171,14 @@
     box.appendChild(h('div', 'st-due-label', label));
     box.appendChild(h('div', 'st-due-amount', amount));
     return box;
+  }
+  // ตั้งค่าร้าน → หน้าสถานะลูกค้า: the shop can turn slip upload off; customers then send
+  // slips in chat. quiet = no note in its place (the "edit address" button of a paid bill)
+  function depWord() { return window.KagaShop ? KagaShop.payment.depositWord : 'มัดจำ'; } // the shop's word for a deposit
+  function slipsOn() { return !window.KagaShop || KagaShop.status.slipUpload; }
+  function slipButton(text, onClick, quiet) {
+    if (slipsOn()) return payButton(text, onClick);
+    return quiet ? document.createTextNode('') : h('div', 'st-slip-chat', 'โอนแล้ว ส่งสลิปให้ร้านทางแชทได้เลยนะคะ');
   }
   function payButton(text, onClick, ghost) {
     var btn = h('button', 'st-btn sm' + (ghost ? ' ghost' : ''), text);
@@ -198,7 +206,11 @@
   var autoPay = new URLSearchParams(location.search).get('pay');
   if (autoPay) current.tab = 'pay';
 
+  // New shop settings (tabs, slip upload) arrive after the first draw on a first visit
+  var lastRes = null;
+  document.addEventListener('kaga-shop', function () { if (lastRes) render(lastRes); });
   function render(res) {
+    lastRes = res;
     var out = $('stResult'); out.textContent = '';
     var orders = res.orders || [], pays = res.payments || [];
     var legacy = withoutWebOrders(res.legacy || [], orders);
@@ -239,32 +251,45 @@
       return n + groups[id].legacy.length;
     }
 
-    if (!TABS.some(function (t) { return t.id === current.tab; })) {
-      var first = TABS.filter(function (t) { return count(t.id); })[0];
-      current.tab = first ? first.id : TABS[0].id;
+    // ตั้งค่าร้าน → หน้าสถานะลูกค้า: the tabs in the shop's order, labels and empty text. A hidden
+    // tab's items still show, under the shown tab before it (the first shown one if none is)
+    var all = window.KagaShop ? KagaShop.status.tabs : TABS, shown = all.filter(function (t) { return t.show !== false; });
+    var joins = {}, host = shown[0].id;
+    all.forEach(function (t) { if (t.show !== false) host = t.id; (joins[host] = joins[host] || []).push(t); });
+    function total(id) { return joins[id].reduce(function (n, t) { return n + count(t.id); }, 0); }
+    function show(out, tab) {
+      var busy = joins[tab.id].filter(function (t) { return count(t.id); });
+      if (!busy.length) return renderTab(out, tab, groups[tab.id], ctx);
+      out.textContent = '';
+      busy.forEach(function (t) { var box = h('div', ''); renderTab(box, t, groups[t.id], ctx); out.appendChild(box); });
+    }
+    if (!shown.some(function (t) { return t.id === current.tab; })) {
+      var first = shown.filter(function (t) { return total(t.id); })[0];
+      current.tab = first ? first.id : shown[0].id;
     }
 
     var bar = h('div', 'st-tabs');
+    if (shown.length !== 5) bar.style.setProperty('--st-tabs', shown.length);
     bar.setAttribute('role', 'tablist');
     var panel = h('div', 'st-panel');
     panel.setAttribute('role', 'tabpanel');
-    TABS.forEach(function (t) {
+    shown.forEach(function (t) {
       var b = h('button', 'st-tab');
       b.type = 'button';
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', t.id === current.tab ? 'true' : 'false');
       b.appendChild(h('span', 'st-tab-label', t.label));
-      b.appendChild(h('span', 'st-tab-count', count(t.id)));
+      b.appendChild(h('span', 'st-tab-count', total(t.id)));
       b.onclick = function () {
         current.tab = t.id;
         Array.prototype.forEach.call(bar.children, function (c) { c.setAttribute('aria-selected', c === b ? 'true' : 'false'); });
-        renderTab(panel, t, groups[t.id], ctx);
+        show(panel, t);
       };
       bar.appendChild(b);
     });
     out.appendChild(bar);
     out.appendChild(panel);
-    renderTab(panel, TABS.filter(function (t) { return t.id === current.tab; })[0], groups[current.tab], ctx);
+    show(panel, shown.filter(function (t) { return t.id === current.tab; })[0]);
   }
 
   function renderTab(out, tab, group, ctx) {
@@ -315,7 +340,7 @@
       });
       var mine = ctx.pays.filter(function (p) { return p.listId === l.id && !p.deliveryId; });
       var sent = tab.id === 'pay' ? (mine.length ? 'รายการใหม่ · ยังไม่ได้ชำระ' : 'ยังไม่ได้ส่งสลิป')
-        : mine.length ? '✓ ส่งสลิปแล้ว ' + mine.length + ' ครั้ง' : owed > 0 ? '✓ ชำระมัดจำแล้ว' : '✓ ชำระแล้ว';
+        : mine.length ? '✓ ส่งสลิปแล้ว ' + mine.length + ' ครั้ง' : owed > 0 ? '✓ ชำระ' + depWord() + 'แล้ว' : '✓ ชำระแล้ว';
       head.appendChild(h('div', 'st-card-meta' + (tab.id !== 'pay' ? ' ok' : ''), tab.id === 'pay' ? sent : pcs + ' ชิ้น'));
       // A slip may have covered part of an order: ask for exactly what's still owed
       if (tab.id === 'pay' && ctx.listDue[l.id] > 0.009 && ctx.listDue[l.id] < sum) sum = Math.round(ctx.listDue[l.id] * 100) / 100;
@@ -343,7 +368,7 @@
       var foot = h('div', 'st-card-foot');
       if (tab.id === 'pay') {
         var deposit = l.items.some(function (o) { return o.payType === 'Deposit'; });
-        var due = amountBox('ยอดที่ต้องโอน · ' + pcs + ' ชิ้น', baht(sum) + (deposit ? ' (มัดจำ)' : ''));
+        var due = amountBox('ยอดที่ต้องโอน · ' + pcs + ' ชิ้น', baht(sum) + (deposit ? ' (' + depWord() + ')' : ''));
         foot.appendChild(due);
         if (owed > 0) {
           var full = 0;
@@ -355,8 +380,8 @@
         }
         var btns = h('div', 'st-foot-btns');
         btns.appendChild(payButton('🧾 ใบสั่งซื้อ', function () { openOrderSlip(l, sum, pcs); }, true));
-        btns.appendChild(payButton('ส่งสลิป', function () { openPay({ listId: l.id, title: l.name, amount: sum }); }));
-        if (autoPay && l.id === autoPay) { autoPay = null; setTimeout(function () { openPay({ listId: l.id, title: l.name, amount: sum }); }, 0); }
+        btns.appendChild(slipButton('ส่งสลิป', function () { openPay({ listId: l.id, title: l.name, amount: sum }); }));
+        if (autoPay && l.id === autoPay && slipsOn()) { autoPay = null; setTimeout(function () { openPay({ listId: l.id, title: l.name, amount: sum }); }, 0); }
         foot.appendChild(btns);
       } else if (tab.id === 'arrive') {
         // What's left to pay when the items arrive (with the delivery fee, on the shop's bill)
@@ -365,7 +390,7 @@
           left > 0 ? baht(left) : '✓');
         if (less > 0) {
           var why = h('div', 'st-later');
-          why.appendChild(h('span', '', baht(owed) + ' − ' + baht(less) + ' (มัดจำเกิน)'));
+          why.appendChild(h('span', '', baht(owed) + ' − ' + baht(less) + ' (' + depWord() + 'เกิน)'));
           box.appendChild(why);
         }
         foot.appendChild(box);
@@ -393,6 +418,9 @@
     // The shop's colours and name (ตั้งค่าร้าน; today's pink and name by default)
     var css = getComputedStyle(document.documentElement), C = function (n) { return css.getPropertyValue('--' + n).trim(); };
     var shop = window.KagaShop.info, address = shop.address ? shop.address.split('\n') : [];
+    // ตั้งค่าร้าน → การชำระเงิน; a field left empty leaves its line out
+    var pay = window.KagaShop.payment, payLines = [pay.truemoney && 'TrueMoney: ' + pay.truemoney, pay.accountNo && pay.bank + ': ' + pay.accountNo,
+      pay.accountName && 'ชื่อบัญชี: ' + pay.accountName, 'โอนแล้วส่งสลิปได้ที่หน้า "เช็คสถานะ / แจ้งโอน" นะคะ'].filter(Boolean);
     // the name in the largest size up to px that fits max wide
     var fit = function (px, w, max) { font(px, w); while (px > 18 && ctx.measureText(shop.name).width > max) font(px -= 2, w); };
     // Right-aligned text placed by its measured width: Safari on iPhone/iPad ignored
@@ -412,7 +440,7 @@
     var top = bg ? 450 : 150;
     var H = top + 30 + 44 + title.length * 36 + 30;
     rows.forEach(function (r) { H += r.lines.length * 32 + 26; });
-    H += 110 + 190 + 30 + (bg ? 24 : 0) + (addr.length ? 20 + addr.length * 30 : 0);
+    H += 110 + 190 - (4 - payLines.length) * 32 + 30 + (bg ? 24 : 0) + (addr.length ? 20 + addr.length * 30 : 0);
     c.width = W; c.height = H;
     ctx.textBaseline = 'alphabetic';
     if (bg) {
@@ -456,7 +484,7 @@
     y += 80 + 44;
     ctx.fillStyle = C('text'); font(22, 600); ctx.fillText('ช่องทางการชำระเงิน', P, y); y += 34;
     ctx.fillStyle = C('text-2'); font(21, 400);
-    ['TrueMoney: 0802927553', 'ธนาคารกสิกร: 094-8-44664-2', 'ชื่อบัญชี: ปิยธิดา ก.', 'โอนแล้วส่งสลิปได้ที่หน้า "เช็คสถานะ / แจ้งโอน" นะคะ'].forEach(function (t) { ctx.fillText(t, P, y); y += 32; });
+    payLines.forEach(function (t) { ctx.fillText(t, P, y); y += 32; });
     if (addr.length) { y += 20; font(19, 400); addr.forEach(function (t) { ctx.fillText(t, P, y); y += 30; }); }
     return c.toDataURL('image/png');
   }
@@ -539,20 +567,20 @@
         var paidSum = paid.reduce(function (s, p) { return s + (Number(p.amount) || 0); }, 0);
         var due = Math.round((total - paidSum) * 100) / 100;
         foot.appendChild(amountBox('ยอดที่ต้องโอน · ' + pcs + ' ชิ้น (ส่วนที่เหลือ ' + baht(rest) + ' + ค่าส่ง ' + baht(bill.fee) +
-          (credit > 0 ? ' − มัดจำเกิน ' + baht(credit) : '') + ')', baht(total)));
+          (credit > 0 ? ' − ' + depWord() + 'เกิน ' + baht(credit) : '') + ')', baht(total)));
         if (total <= 0.009 && !paid.length) {
-          foot.appendChild(h('div', 'st-paid ok', '✓ มัดจำที่โอนเกินมาครอบคลุมบิลนี้แล้ว ไม่ต้องโอนเพิ่ม'));
+          foot.appendChild(h('div', 'st-paid ok', '✓ ' + depWord() + 'ที่โอนเกินมาครอบคลุมบิลนี้แล้ว ไม่ต้องโอนเพิ่ม'));
         } else if (bill.paidMarkAt && !paid.length) {
           // Paid to the shop another way (cash, …): nothing to send here
           foot.appendChild(h('div', 'st-paid ok', '✓ ร้านได้รับชำระแล้ว'));
         } else if (paid.length && due > 0) {
           // Items added after paying (sent together with a held bill): only the difference is due
           foot.appendChild(amountBox('โอนแล้ว ' + baht(paidSum) + ' · ต้องโอนเพิ่ม', baht(due)));
-          foot.appendChild(payButton('ส่งสลิปยอดเพิ่ม', function () { openPay({ deliveryId: id, listId: items[0].listId, title: 'บิลค่าส่ง (ยอดเพิ่ม)', amount: due, address: true }); }));
+          foot.appendChild(slipButton('ส่งสลิปยอดเพิ่ม', function () { openPay({ deliveryId: id, listId: items[0].listId, title: 'บิลค่าส่ง (ยอดเพิ่ม)', amount: due, address: true }); }));
         } else if (paid.length) {
-          foot.appendChild(payButton('แก้ที่อยู่', function () { openPay({ deliveryId: id, listId: items[0].listId, title: 'บิลค่าส่ง', amount: paid[0].amount, address: true }); }, true));
+          foot.appendChild(slipButton('แก้ที่อยู่', function () { openPay({ deliveryId: id, listId: items[0].listId, title: 'บิลค่าส่ง', amount: paid[0].amount, address: true }); }, true));
         } else {
-          foot.appendChild(payButton('ส่งสลิป / ที่อยู่', function () { openPay({ deliveryId: id, listId: items[0].listId, title: 'บิลค่าส่ง', amount: total, address: true }); }));
+          foot.appendChild(slipButton('ส่งสลิป / ที่อยู่', function () { openPay({ deliveryId: id, listId: items[0].listId, title: 'บิลค่าส่ง', amount: total, address: true }); }));
         }
       }
       card.appendChild(foot);

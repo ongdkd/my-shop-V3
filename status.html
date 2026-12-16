@@ -24,8 +24,8 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/index.css?v=20261216c">
-<link rel="stylesheet" href="css/status.css?v=20261216c">
-<link rel="stylesheet" href="css/theme-pink.css?v=20261216c">
+<link rel="stylesheet" href="css/status.css?v=20261217a">
+<link rel="stylesheet" href="css/theme-pink.css?v=20261217a">
 <script src="js/season.js?v=20261216c"></script>
 </head>
 <body>
@@ -81,17 +81,17 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
     <h2 id="payTitle">ส่งสลิป / ที่อยู่</h2>
     <p class="st-dlg-list" id="payList"></p>
 
-    <!-- Same accounts as the order receipt in index.html — keep both in sync -->
+    <!-- Same accounts as the order receipt in index.html; ตั้งค่าร้าน → การชำระเงิน fills both in -->
     <div class="st-payinfo">
-      <a href="img/pay-qr.png?v=2" download="kagayaku-pay-qr.png" class="st-payinfo-qr" aria-label="บันทึกรูป QR โอนเงิน">
-        <img src="img/pay-qr.png?v=2" alt="QR พร้อมเพย์ของร้าน สำหรับโอนเงิน" width="570" height="565" decoding="async" loading="lazy">
+      <a href="img/pay-qr.png?v=2" data-shop-qr download="kagayaku-pay-qr.png" class="st-payinfo-qr" aria-label="บันทึกรูป QR โอนเงิน">
+        <img src="img/pay-qr.png?v=2" data-shop-qr alt="QR พร้อมเพย์ของร้าน สำหรับโอนเงิน" width="570" height="565" decoding="async" loading="lazy">
       </a>
       <p class="st-payinfo-hint">สแกนด้วยแอปธนาคาร หรือแตะ / กดค้างที่รูปเพื่อบันทึก แล้วเลือก “สแกนจากรูป” ในแอปธนาคาร</p>
       <div class="st-payinfo-list">
         <div class="st-payinfo-title">ช่องทางการชำระเงิน</div>
-        <button type="button" class="st-copy" data-copy="0948446642">ธนาคารกสิกร <b>094-8-44664-2</b></button>
-        <button type="button" class="st-copy" data-copy="0802927553">TrueMoney <b>080-292-7553</b></button>
-        <div class="st-payinfo-name">ชื่อบัญชี ปิยธิดา ก.</div>
+        <button type="button" class="st-copy" data-shop-pay-copy="accountNo" data-copy="0948446642">ธนาคารกสิกร <b>094-8-44664-2</b></button>
+        <button type="button" class="st-copy" data-shop-pay-copy="truemoney" data-copy="0802927553">TrueMoney <b>080-292-7553</b></button>
+        <div class="st-payinfo-name" data-shop-pay="ชื่อบัญชี {accountName}">ชื่อบัญชี ปิยธิดา ก.</div>
       </div>
     </div>
 
@@ -145,10 +145,10 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous"></script>
 <script src="js/config.js?v=20261215k"></script>
-<script src="js/api.js?v=20261216c"></script>
+<script src="js/api.js?v=20261217a"></script>
 <script src="js/couriers.js?v=20261031a"></script>
 <script src="js/thai-address.js?v=20261031c"></script>
 <script src="js/paid.js?v=20261210b"></script>
-<script src="js/status.js?v=20261216c"></script>
+<script src="js/status.js?v=20261217a"></script>
 </body>
 </html>
