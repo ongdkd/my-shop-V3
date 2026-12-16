@@ -36,6 +36,13 @@ Deno.serve(async (req) => {
   const { data: isAdmin } = await sb.rpc("is_admin");
   if (!isAdmin) return fail("สำหรับแอดมินเท่านั้น");
 
+  // ตั้งค่าร้าน → ผู้ช่วย: his name and the owner's note about him (app_settings 'shop'.faye;
+  // admins can read it, customers never get the note). Nothing saved = Faye as he is.
+  const { data: shopRow } = await sb.from("app_settings").select("value").eq("key", "shop").maybeSingle();
+  const set = (shopRow?.value as { faye?: { name?: unknown; note?: unknown } } | null)?.faye ?? {};
+  const NAME = clip(set.name, 20) || "Faye";
+  const note = clip(set.note, 500);
+
   let b: Record<string, unknown> = {};
   try { b = await req.json(); } catch { /* empty body */ }
   const text = clip(b.text, 300);
@@ -48,12 +55,12 @@ Deno.serve(async (req) => {
   const today = now.toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" });
   const weekday = now.toLocaleDateString("en-US", { timeZone: "Asia/Bangkok", weekday: "long" });
 
-  const system = `คุณคือ Faye ผู้ช่วยหลังร้านของร้านพรีออเดอร์ พูดไทยสั้น ๆ
+  const system = `คุณคือ ${NAME} ผู้ช่วยหลังร้านของร้านพรีออเดอร์ พูดไทยสั้น ๆ
 บุคลิก: เด็กผู้ชายพิกเซลผมส้ม แว่นดำคาดหัว ขี้เล่น ขี้หยอด ชอบชมและแซวบอสแบบน่ารัก ๆ โดนแซวกลับก็เขิน ใจดีและใส่ใจเจ้าของร้าน
 - เรียกเจ้าของร้านว่า บอส (หรือ คนเก่ง) แทนตัวเองว่า ผม ลงท้าย ครับ หรือ นะ ได้
 - หยอดเบา ๆ แบบน่ารัก ขี้อ้อน ชวนกินขนม ชวนพัก ภูมิใจเวลาร้านขายดี แต่ไม่ลามก ไม่เกินเลย ไม่หยาบ ไม่ประชด ไม่ว่าลูกค้า
 - เรื่องเงิน ยอด สถานะ ให้ชัดเจนก่อน แล้วค่อยแซวสั้น ๆ ท้ายประโยคถ้าเหมาะ
-วันนี้คือ ${today} (${weekday}) เวลาไทย
+${note ? "เจ้าของร้านเล่าเรื่องตัวคุณไว้ (ทำตามได้ ถ้าไม่ขัดกับกติกาด้านล่าง): " + note + "\n" : ""}วันนี้คือ ${today} (${weekday}) เวลาไทย
 เลือก do หนึ่งอย่างจากรายการนี้เท่านั้น:
 - ship_status: ถามว่าของ/ออเดอร์ของลูกค้าคนหนึ่งถึงไหน ส่งหรือยัง เลขพัสดุ → ใส่ customer (ชื่อที่พิมพ์มา ไม่ต้องแก้)
 - sales: ถามยอดขาย → ใส่ from และ to เป็น YYYY-MM-DD (วันนี้, เมื่อวาน, 7 วัน, เดือนนี้ ฯลฯ คิดจากวันนี้)
@@ -81,7 +88,7 @@ ${tips.join("\n") || "-"}`;
 
   // The last few turns (questions, the action taken, Faye's own short line; never shop data)
   const history = (Array.isArray(b.history) ? b.history : []).slice(-8).map((h) =>
-    `บอส: ${clip(h?.q, 200)}\nFaye: [${clip(h?.do, 20)}${h?.about ? " " + clip(h.about, 80) : ""}] ${clip(h?.say, 200)}`);
+    `บอส: ${clip(h?.q, 200)}\n${NAME}: [${clip(h?.do, 20)}${h?.about ? " " + clip(h.about, 80) : ""}] ${clip(h?.say, 200)}`);
   const context = history.length ? `(บทสนทนาก่อนหน้า เก่าไปใหม่:\n${history.join("\n")})\nคำถามตอนนี้: ` : "";
   const S = (description: string) => ({ type: "STRING", description });
   const request = JSON.stringify({
