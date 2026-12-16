@@ -4,11 +4,13 @@
 <meta charset="UTF-8">
 <!-- Only this site, Supabase and the CDNs below may run scripts; customer pages may only
      talk to those (inline handlers are still allowed: the pages use them) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src 'self' https://hbboruauvxywsklffmhn.supabase.co wss://hbboruauvxywsklffmhn.supabase.co https:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self' data:; connect-src 'self' https://hbboruauvxywsklffmhn.supabase.co wss://hbboruauvxywsklffmhn.supabase.co https:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script>
-// ตั้งค่าร้าน: the shop's cached colours, before first paint (js/api.js keeps the cache fresh)
-(function(){try{var v=JSON.parse(localStorage.getItem('kaga-shop')||'{}').vars||{},c='';for(var k in v)if(/^--[a-z0-9-]{1,40}$/.test(k)&&/^[#(),.%\w\s'"-]{1,120}$/.test(v[k]))c+=k+':'+v[k]+';\n';if(c){var s=document.createElement('style');s.id='kaga-shop-vars';s.textContent='html:root{\n'+c+'}';document.head.appendChild(s);}}catch(e){}})();
+// ตั้งค่าร้าน: the shop's colours (and on customer pages roundness and font) from the cached
+// settings, before first paint. js/api.js refreshes the cache and repaints through KagaShopPaint.
+window.KagaShopPaint=function(c){var p=!/admin|pos/.test(location.pathname),v=Object.assign({},c.vars,p&&c.shopVars),t='',s=document.getElementById('kaga-shop-vars');for(var k in v)if(/^--[a-z0-9-]{1,40}$/.test(k)&&/^[#(),.%\w\s'"-]{1,120}$/.test(v[k]))t+=k+':'+v[k]+';\n';if(t||s){if(!s){s=document.createElement('style');s.id='kaga-shop-vars';document.head.appendChild(s);}s.textContent=t&&'html:root{\n'+t+'}';}if(p&&/^[A-Za-z ]{2,30}$/.test(c.font||'')&&!document.getElementById('kaga-shop-font')){var l=document.createElement('link');l.id='kaga-shop-font';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+c.font.replace(/ /g,'+')+':wght@300;400;500;600;700&display=swap';document.head.appendChild(l);}};
+try{KagaShopPaint(JSON.parse(localStorage.getItem('kaga-shop')||'{}')||{});}catch(e){}
 </script>
 <link rel="icon" type="image/png" href="img/logo-64.png">
 <link rel="apple-touch-icon" href="img/logo-180.png">
@@ -27,7 +29,7 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-<link rel="stylesheet" href="css/admin.css?v=20261216a">
+<link rel="stylesheet" href="css/admin.css?v=20261216b">
 <link rel="stylesheet" href="css/profile.css?v=20261216a">
 </head>
 <body>
@@ -48,7 +50,7 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
 <div class="app">
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-logo">
-      <div class="sidebar-logo-title"><img class="sidebar-logo-img" src="img/logo-256.webp" alt="" width="34" height="34"> Order Hub <span class="sidebar-badge">ADMIN</span></div>
+      <div class="sidebar-logo-title"><img class="sidebar-logo-img" data-shop-img src="img/logo-256.webp" alt="" width="34" height="34"> <span data-shop-text="shortName">Order Hub</span> <span class="sidebar-badge">ADMIN</span></div>
       <div class="sidebar-logo-sub">จัดการระบบสั่งซื้อ</div>
     </div>
     <nav class="sidebar-nav">
@@ -93,6 +95,10 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
       <button class="nav-item" data-panel="team">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         ทีมงาน
+      </button>
+      <button class="nav-item" data-panel="settings">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        ตั้งค่าร้าน
       </button>
       <button class="nav-item" type="button" data-profile-open>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -195,7 +201,7 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous"></script>
 <script src="js/config.js?v=20261215k"></script>
-<script src="js/api.js?v=20261216b"></script>
+<script src="js/api.js?v=20261216c"></script>
 <script>
 // Guard: must be signed in to view the admin panel; POS staff only have POS
 if (window.__sb) {
@@ -212,7 +218,7 @@ if (window.__sb) {
 <script src="js/couriers.js?v=20261031a"></script>
 <script src="js/thai-address.js?v=20261031c"></script>
 <script src="js/tags.js?v=20261113a"></script>
-<script src="js/season.js?v=xmas-intro-3"></script>
+<script src="js/season.js?v=20261216c"></script>
 <script src="faye/faye.js?v=xmas-special-2"></script>
 <script src="js/faye-brain.js?v=20261122r"></script>
 <script src="js/faye-voice.js?v=xmas-special-1"></script>
@@ -220,7 +226,8 @@ if (window.__sb) {
 <script src="js/paid.js?v=20261210b"></script>
 <script src="js/barcode-scan.js?v=20261102a"></script>
 <script src="js/packing.js?v=20261214a"></script>
-<script src="js/admin.js?v=20261216a"></script>
+<script src="js/admin.js?v=20261216b"></script>
+<script src="js/settings.js?v=20261216b"></script>
 <script src="js/profile.js?v=20261216a"></script>
 </body>
 </html>
