@@ -1,6 +1,6 @@
 // staff-users — admin → ทีมงาน: create staff logins (e.g. staff@kagashop.admin), set what each
 // may do ("admin" = everything, "pos" = POS only, for the rounds ticked), reset a password,
-// remove a login.
+// remove a login. "list" also returns each login's picture and display name (โปรไฟล์ของฉัน).
 // Only admins can call it (the same is_admin() check the web app uses).
 //
 // Uses the project's own service key (SUPABASE_SERVICE_ROLE_KEY, provided to every function
@@ -65,6 +65,30 @@ Deno.serve(async (req) => {
     }
     return null;
   }
+  // Each login's own profile (โปรไฟล์ของฉัน: user_metadata display_name / avatar_url), for the
+  // team list. Users write their metadata themselves, so only checked values go out.
+  const okName = (v: unknown) => {
+    const s = String(v ?? "").replace(/[\u0000-\u001f\u007f<>]/g, "").replace(/\s+/g, " ").trim();
+    const n = [...new Intl.Segmenter("th", { granularity: "grapheme" }).segment(s)].length; // as people see them
+    return n >= 1 && n <= 30 && s.length <= 120 ? s : "";
+  };
+  const okPic = (v: unknown) =>
+    /^https:\/\/res\.cloudinary\.com\/[a-z0-9_-]+\/image\/upload\/[^\s"'<>()\\]+$/i.test(String(v ?? "")) ? String(v) : "";
+  async function profiles() {
+    const out: Record<string, { displayName: string; avatarUrl: string }> = {};
+    for (let page = 1; page <= 20; page++) {
+      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+      if (error) return out; // the list still works without pictures
+      for (const u of data.users) {
+        const m = (u.user_metadata ?? {}) as Record<string, unknown>;
+        const e = cleanEmail(u.email);
+        if (e) out[e] = { displayName: okName(m.display_name), avatarUrl: okPic(m.avatar_url) };
+      }
+      if (data.users.length < 200) return out;
+    }
+    return out;
+  }
+
   // The built-in admins (admin_users) are fixed: not changed or removed from here
   async function isOwner(e: string) {
     const { data } = await admin.from("admin_users").select("email").eq("email", e).maybeSingle();
@@ -73,17 +97,18 @@ Deno.serve(async (req) => {
 
   try {
     if (action === "list") {
-      const [roles, owners, rounds] = await Promise.all([
+      const [roles, owners, rounds, pics] = await Promise.all([
         admin.from("staff_roles").select("email,role,created_at").order("created_at"),
         admin.from("admin_users").select("email"),
         admin.from("staff_rounds").select("email,list_id"),
+        profiles(),
       ]);
       if (roles.error) {
         if (/staff_roles/.test(roles.error.message)) return fail("ยังไม่ได้รันไฟล์ supabase/migrations/2026-11-22-staff-roles.sql ใน SQL Editor");
         return fail(roles.error.message);
       }
       return reply({
-        ok: true, me: myEmail,
+        ok: true, me: myEmail, profiles: pics,
         owners: (owners.data ?? []).map((o) => o.email),
         staff: (roles.data ?? []).map((s) => ({
           ...s, listIds: (rounds.data ?? []).filter((r) => r.email === s.email).map((r) => r.list_id),

@@ -1,0 +1,46 @@
+/* โปรไฟล์ของฉัน (js/profile.js) — admin and POS; uses the page's theme variables */
+.kp-avatar{position:relative;width:30px;height:30px;border-radius:50%;background:var(--primary-light);color:var(--primary);display:inline-flex;align-items:center;justify-content:center;font-size:0.8rem;font-weight:700;flex-shrink:0;overflow:hidden;line-height:1;}
+.kp-avatar img{width:100%;height:100%;object-fit:cover;display:block;}
+
+[data-profile-chip]{display:flex;align-items:center;gap:9px;width:100%;min-width:0;padding:6px;margin:-6px;border:none;border-radius:10px;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;}
+[data-profile-chip]:hover,[data-profile-chip]:focus-visible{background:var(--primary-light);}
+.kp-chip-text{display:flex;flex-direction:column;min-width:0;line-height:1.25;}
+.kp-chip-name{font-size:0.8rem;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.kp-chip-user{font-size:0.68rem;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+[data-profile-compact]{width:auto;flex:none;margin:0;padding:2px;border-radius:50%;}
+[data-profile-compact] .kp-avatar{width:34px;height:34px;font-size:0.9rem;border:2px solid #fff;box-shadow:var(--shadow-sm);}
+
+.kp-dialog{margin:auto;width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:none;border-radius:var(--radius-md,16px);background:var(--surface,#fff);color:var(--text);font-family:var(--font);box-shadow:0 20px 60px rgba(0,0,0,0.25);overflow:auto;overscroll-behavior:contain;}
+.kp-dialog::backdrop{background:rgba(30,15,25,0.45);}
+.kp-body{display:flex;flex-direction:column;gap:14px;padding:18px 18px 20px;}
+.kp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.kp-title{margin:0;font-size:1.05rem;font-weight:700;color:var(--text);}
+.kp-close{flex:none;width:36px;height:36px;border:none;border-radius:50%;background:var(--surface-2,#f5f5f5);color:var(--text-2);font-size:1rem;cursor:pointer;}
+.kp-pic{display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+.kp-pic-view{display:flex;flex-direction:column;align-items:center;gap:8px;}
+.kp-pic-btns{display:flex;flex-direction:column;gap:8px;}
+.kp-crop{border-radius:50%;touch-action:none;cursor:grab;box-shadow:0 0 0 3px var(--primary-light);max-width:100%;}
+.kp-zoom{width:200px;max-width:100%;accent-color:var(--primary);}
+.kp-hint{font-size:0.72rem;color:var(--text-3);}
+.kp-field{display:flex;flex-direction:column;gap:5px;}
+.kp-label{font-size:0.78rem;font-weight:600;color:var(--text-2);}
+.kp-input{width:100%;min-height:44px;padding:10px 12px;border:1.5px solid var(--border-strong,var(--border));border-radius:var(--radius-sm,10px);background:var(--surface,#fff);color:var(--text);font:inherit;font-size:16px;}
+.kp-input:focus{outline:none;border-color:var(--primary);}
+.kp-count{align-self:flex-end;font-size:0.7rem;color:var(--text-3);}
+.kp-info{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;padding:10px 12px;border-radius:var(--radius-sm,10px);background:var(--surface-2,#f7f7f7);font-size:0.8rem;}
+.kp-info dt{color:var(--text-3);}
+.kp-info dd{margin:0;color:var(--text-2);font-weight:600;overflow-wrap:anywhere;}
+.kp-btn{min-height:40px;padding:8px 14px;border:1.5px solid var(--border);border-radius:var(--radius-sm,10px);background:var(--surface,#fff);color:var(--text);font:inherit;font-size:0.84rem;font-weight:600;cursor:pointer;}
+.kp-btn-ghost{color:var(--text-3);}
+.kp-btn-primary{border-color:transparent;background:var(--primary);color:#fff;}
+.kp-btn:disabled{opacity:0.6;cursor:default;}
+.kp-save{width:100%;min-height:46px;}
+.kp-msg{margin:0;font-size:0.8rem;color:var(--error,#d33);min-height:0;}
+.kp-msg:empty{display:none;}
+.kp-msg.ok{color:var(--success,#2a9d5c);}
+.kp-pw{border-top:1.5px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:12px;}
+.kp-pw summary{cursor:pointer;font-size:0.86rem;font-weight:600;color:var(--text-2);min-height:32px;display:flex;align-items:center;}
+.kp-pw[open]{display:flex;}
+.kp-pw[open] > *:not(summary){margin-top:10px;}
+/* POS top bar on phones: the picture takes the shop logo's place so the title keeps its room */
+@media (max-width:420px){.pos-topbar .pos-logo{display:none;}}
