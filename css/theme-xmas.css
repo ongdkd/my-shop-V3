@@ -27,7 +27,7 @@
 .xmas .hub-topbar, .xmas .st-head, .xmas .page-header {
   border: 3px solid transparent;
   background:
-    linear-gradient(#FFFAFC, #FFFAFC) padding-box,
+    linear-gradient(var(--xmas-card, #FFFAFC), var(--xmas-card, #FFFAFC)) padding-box,
     repeating-linear-gradient(-45deg, var(--primary) 0 7px, #FFFFFF 7px 14px) border-box;
 }
 
@@ -81,13 +81,13 @@
   height: 22px;
   pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='22'%3E%3Cpath d='M0 3Q15 9 30 3T60 3T90 3T120 3T150 3' fill='none' stroke='%23B48A9C' stroke-width='1.2'/%3E%3Cg stroke='%23fff' stroke-width='0.8'%3E%3Crect x='13' y='6' width='4' height='3' rx='1' fill='%23B48A9C'/%3E%3Cellipse cx='15' cy='13' rx='3.6' ry='5' fill='%23FF7EB6'/%3E%3Crect x='43' y='6' width='4' height='3' rx='1' fill='%23B48A9C'/%3E%3Cellipse cx='45' cy='13' rx='3.6' ry='5' fill='%23FFC94D'/%3E%3Crect x='73' y='6' width='4' height='3' rx='1' fill='%23B48A9C'/%3E%3Cellipse cx='75' cy='13' rx='3.6' ry='5' fill='%23E8475F'/%3E%3Crect x='103' y='6' width='4' height='3' rx='1' fill='%23B48A9C'/%3E%3Cellipse cx='105' cy='13' rx='3.6' ry='5' fill='%236FD3B0'/%3E%3Crect x='133' y='6' width='4' height='3' rx='1' fill='%23B48A9C'/%3E%3Cellipse cx='135' cy='13' rx='3.6' ry='5' fill='%23B79CFF'/%3E%3C/g%3E%3C/svg%3E") repeat-x 0 0 / 150px 22px;
-  filter: drop-shadow(0 0 3px rgba(255, 150, 200, 0.55));
+  filter: drop-shadow(0 0 3px rgba(var(--xmas-glow, 255, 150, 200), 0.55));
   animation: xmasTwinkle 2.4s ease-in-out infinite alternate;
 }
 .xmas .topbar { position: relative; padding-top: 24px; }
 .xmas .topbar::after { left: 24px; right: 24px; top: 1px; height: 20px; }
 @keyframes xmasTwinkle {
-  from { filter: drop-shadow(0 0 2px rgba(255, 150, 200, 0.35)) brightness(0.92); }
+  from { filter: drop-shadow(0 0 2px rgba(var(--xmas-glow, 255, 150, 200), 0.35)) brightness(0.92); }
   to { filter: drop-shadow(0 0 5px rgba(255, 190, 120, 0.85)) brightness(1.15); }
 }
 
@@ -105,7 +105,7 @@
   white-space: nowrap;
   color: #fff;
   border-radius: 999px;
-  background: repeating-linear-gradient(-45deg, var(--primary) 0 6px, #EE7FAE 6px 12px);
+  background: repeating-linear-gradient(-45deg, var(--primary) 0 6px, var(--xmas-stripe, #EE7FAE) 6px 12px);
   box-shadow: 0 2px 6px rgba(var(--primary-rgb), 0.3);
 }
 

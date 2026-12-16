@@ -6,7 +6,8 @@
   const query=new URLSearchParams(location.search);
   const outfitParam=query.get('fayeOutfit')||({xmas:'christmas',normal:'normal'})[query.get('theme')];
   const now0=new Date();
-  const christmas=outfitParam?outfitParam==='christmas':now0.getMonth()===11||(now0.getMonth()===0&&now0.getDate()<=6);
+  // js/season.js decides (ตั้งค่าร้าน → ธีมตามเทศกาล) when it ran first; otherwise the dates above
+const christmas=outfitParam?outfitParam==='christmas':typeof window.KagaSeasonOn==='boolean'?window.KagaSeasonOn:now0.getMonth()===11||(now0.getMonth()===0&&now0.getDate()<=6);
   const artDir=christmas?'assets/christmas/':'assets/';
   const seasonalSummer = new Set(christmas?['cola','ramune','iceCream','strawberryMilk','rain','bubble']:[]);
   const idle = [

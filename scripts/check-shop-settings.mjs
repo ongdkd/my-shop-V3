@@ -84,8 +84,13 @@ for (const p of ['index.html', 'status.html']) {
 assert.ok(html['index.html'].includes('TrueMoney: ' + D.payment.truemoney) || statusJs.includes('TrueMoney: ' + D.payment.truemoney), 'TrueMoney number');
 const TABS = vm.runInNewContext('(' + statusJs.match(/var TABS = (\[[\s\S]*?\]);/)[1] + ')');
 assert.deepEqual(plain(D.status.tabs.map((t) => [t.id, t.label, t.empty, t.show])), plain(TABS.map((t) => [t.id, t.label, t.empty, true])), 'status tabs');
-assert.ok(seasonJs.includes("d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6)") && D.season.xmasFrom === '12-01' && D.season.xmasTo === '01-06' && D.season.xmas === 'auto', 'Christmas: automatic, 1 Dec – 6 Jan');
-for (const p of PAGES) assert.equal(/faye\/faye\.js/.test(html[p]), p === 'admin.html', 'Faye only on the admin page (' + p + ')');
+assert.ok(D.season.xmasFrom === '12-01' && D.season.xmasTo === '01-06' && D.season.xmas === 'auto' && D.season.xmasIntro === true, 'Christmas: automatic, 1 Dec – 6 Jan, with the intro');
+// No page loads Faye's art script itself: js/faye-load.js does, only where he is on
+for (const p of PAGES) assert.ok(!/faye\/faye\.js/.test(html[p]), 'faye.js only through faye-load.js (' + p + ')');
+for (const p of ['index.html', 'status.html', 'admin.html', 'pos.html']) {
+  const a = html[p].indexOf('js/api.js?v='), l = html[p].indexOf('js/faye-load.js?v=');
+  assert.ok(a > 0 && l > a, 'faye-load.js right after api.js on ' + p);
+}
 assert.deepEqual([D.faye.on, D.faye.onAdmin, D.faye.onIndex, D.faye.onStatus, D.faye.onPos], [true, true, false, false, false]);
 assert.ok(html['admin.html'].includes('คุยกับ ' + D.faye.name), 'Faye\'s name');
 
@@ -200,8 +205,14 @@ const APPLIED = {
   'payment.accountNo': ['status.html', 'data-shop-pay-copy="accountNo"'], 'payment.truemoney': ['status.html', 'data-shop-pay-copy="truemoney"'],
   'payment.qr': ['index.html', 'src="img/pay-qr.png?v=2" data-shop-qr'], 'payment.howTo': ['index.html', 'data-shop-howto'],
   'payment.depositWord': ['js/index.js', 'KagaShop.payment.depositWord'],
+  'season.xmas': ['js/season.js', 'mode: cfg.xmas'], 'season.xmasFrom': ['js/season.js', 'from: cfg.xmasFrom'],
+  'season.xmasTo': ['js/season.js', 'to: cfg.xmasTo'], 'season.xmasIntro': ['js/season.js', 'season.intro !== false'],
+  'faye.on': ['js/faye-load.js', '!f.on'], 'faye.onIndex': ['js/faye-load.js', "index: 'onIndex'"], 'faye.onStatus': ['js/faye-load.js', "status: 'onStatus'"],
+  'faye.onAdmin': ['js/faye-load.js', "admin: 'onAdmin'"], 'faye.onPos': ['js/faye-load.js', "pos: 'onPos'"],
+  'faye.name': ['js/admin.js', 'fayeN(t)'], 'faye.greeting': ['js/faye-load.js', 'f.greeting ||'], 'faye.size': ['js/faye-load.js', '[f.size]'],
+  'faye.corner': ['js/admin.js', "FAYE_SET.corner === 'bl'"], 'faye.note': ['supabase/functions/faye-chat/index.ts', 'const note = clip(set.note, 500)'],
 };
-const PENDING = { season: 6, faye: 6 };
+const PENDING = {};
 const files = {};
 for (const sec of SECTIONS) for (const field of Object.keys(S.SPEC[sec])) {
   const key = sec + '.' + field, where = APPLIED[key];
@@ -233,4 +244,52 @@ assert.equal(D.status.slipUpload, true);
 assert.ok(statusJs.includes('(joins[host] = joins[host] || []).push(t)'), 'hidden tabs join a shown one');
 assert.equal(c('status', { tabs: D.status.tabs.map((t) => ({ ...t, show: false })) }).error, 'tabs', 'at least one tab shown');
 assert.equal(c('status', { tabs: D.status.tabs.slice(1) }).error, 'tabs', 'every tab once');
-console.log(`shop settings checks passed (${pending} settings wait for stage 6)`);
+// ── ธีมตามเทศกาล: run js/season.js on POS (it only decides there) with saved settings and dates ──
+const seasonOn = (season, iso, search = '') => {
+  const RealDate = Date;
+  class FakeDate extends RealDate { constructor(...a) { super(...(a.length ? a : [iso + 'T12:00:00'])); } }
+  const store = { 'kaga-shop': JSON.stringify({ s: season ? { season } : {} }) };
+  const ctx = { window: {}, Date: FakeDate, URLSearchParams, location: { pathname: '/pos.html', search }, localStorage: { getItem: (k) => store[k] ?? null } };
+  vm.runInNewContext(seasonJs, ctx);
+  return ctx.window.KagaSeasonOn;
+};
+assert.equal(seasonOn(null, '2026-12-16'), true, 'nothing saved: on in December');
+assert.equal(seasonOn(null, '2027-01-06'), true); assert.equal(seasonOn(null, '2027-01-07'), false); assert.equal(seasonOn(null, '2026-11-30'), false);
+assert.equal(seasonOn({ xmas: 'off' }, '2026-12-16'), false, 'off');
+assert.equal(seasonOn({ xmas: 'on' }, '2026-07-01'), true, 'on all year');
+assert.equal(seasonOn({ xmas: 'auto', xmasFrom: '12-20', xmasTo: '12-26' }, '2026-12-16'), false, 'own dates');
+assert.equal(seasonOn({ xmas: 'auto', xmasFrom: '12-20', xmasTo: '12-26' }, '2026-12-25'), true);
+assert.equal(seasonOn({ xmas: 'auto', xmasFrom: '<b>', xmasTo: 'x' }, '2026-12-16'), true, 'bad dates fall back to the defaults');
+assert.equal(seasonOn({ xmas: 'off' }, '2026-07-01', '?theme=xmas'), true, '?theme=xmas still previews');
+assert.ok(read && (await read('faye/faye.js')).includes("typeof window.KagaSeasonOn==='boolean'?window.KagaSeasonOn"), 'Faye\'s outfit follows the season setting');
+assert.ok(html['pos.html'].includes('js/season.js?v='), 'POS asks season.js (for Faye\'s outfit)');
+
+// ── ผู้ช่วย: run js/faye-load.js per page; off = nothing of his loads ──
+const fayeLoad = await read('js/faye-load.js');
+const loadOn = (page, faye) => {
+  const out = { cls: [], wrote: '', added: [] };
+  const doc = {
+    documentElement: { classList: { add: (c) => out.cls.push(c) } }, write: (t) => { out.wrote += t; },
+    createElement: () => ({ setAttribute() {}, appendChild() {} }), head: { appendChild: (e) => out.added.push(e.src) }, body: null, addEventListener() {},
+  };
+  vm.runInNewContext(fayeLoad, { window: { KagaShop: { faye: { ...D.faye, ...faye } } }, document: doc, location: { pathname: '/' + page } });
+  return out;
+};
+const today = loadOn('admin.html', {});
+assert.ok(/faye\/faye\.js\?v=[^"]+"><\/script><script src="js\/faye-brain\.js\?v=20261122r"><\/script><script src="js\/faye-voice\.js\?v=xmas-special-1"/.test(today.wrote) && !today.cls.length, 'default: admin gets his three scripts as before');
+for (const p of ['index.html', 'status.html', 'pos.html']) { const o = loadOn(p, {}); assert.ok(o.cls.includes('no-faye') && !o.wrote && !o.added.length, 'default: nothing of Faye on ' + p); }
+assert.ok(loadOn('admin.html', { on: false }).cls.includes('no-faye') && !loadOn('admin.html', { on: false }).wrote, 'all off: not even on admin');
+assert.ok(loadOn('admin.html', { onAdmin: false }).cls.includes('no-faye'));
+const pet = loadOn('index.html', { onIndex: true });
+assert.ok(!pet.cls.length && pet.added.length === 1 && /^faye\/faye\.js\?v=/.test(pet.added[0]), 'on for the order page: only faye.js');
+assert.ok(!/innerHTML/.test(fayeLoad), 'faye-load.js writes text only (its document.write is fixed script tags)');
+assert.ok((await read('css/admin.css')).includes('html.no-faye #faye{display:none!important;}'));
+
+// ── ระบบอัตโนมัติ: shop-status answers yes/no only ──
+const shopStatus = await read('supabase/functions/shop-status/index.ts');
+const envUses = shopStatus.match(/Deno\.env\.get\("[A-Z_]+"\)/g);
+assert.deepEqual([...new Set(envUses)].sort(), ['Deno.env.get("GOOGLE_SERVICE_ACCOUNT")', 'Deno.env.get("SUPABASE_ANON_KEY")', 'Deno.env.get("SUPABASE_URL")'].sort(), 'shop-status reads secrets only through has()');
+assert.ok(/const has = \(name: string\) => \(Deno\.env\.get\(name\) \?\? ""\)\.trim\(\)\.length > 0;/.test(shopStatus) && shopStatus.includes('rpc("is_admin")'), 'has() gives a boolean; admins only');
+assert.ok(api.includes("secrets: st && { slip: !!st.slip, sheets: !!st.sheets, iship: !!st.iship, ishipHook: !!st.ishipHook, gemini: !!st.gemini }"), 'the page keeps booleans only');
+
+console.log('shop settings checks passed (every setting is applied)');

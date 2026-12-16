@@ -141,6 +141,22 @@ document.getElementById('modalSave').onclick = function() { if (modalSaveFn) mod
 var fayeBox = el('faye');
 if (window.FayeCompanion && FayeCompanion.outfit === 'christmas') fayeBox.classList.add('xmas'); // seasonal outfit (faye.js)
 var fayeHelp = el('fayeHelp');
+// ตั้งค่าร้าน → ผู้ช่วย: his name, greeting, size and corner. Off here = js/faye-load.js left his
+// scripts out and html.no-faye hides this box (and no stand-in picture is asked for).
+var FAYE_SET = window.KagaShop ? KagaShop.faye : { name: 'Faye', greeting: '', size: 'm', corner: 'br' };
+var fayeOff = document.documentElement.classList.contains('no-faye');
+var FAYE_BL = FAYE_SET.corner === 'bl';
+function fayeN(t) { return String(t).split('Faye').join(FAYE_SET.name); }
+fayeBox.classList.add('size-' + FAYE_SET.size);
+if (FAYE_BL) fayeBox.classList.add('corner-bl');
+if (FAYE_SET.name !== 'Faye') { // his name in the box's text and labels (as text)
+  var fayeWalk = document.createTreeWalker(fayeBox, NodeFilter.SHOW_TEXT), fayeNode;
+  while ((fayeNode = fayeWalk.nextNode())) if (fayeNode.nodeValue.indexOf('Faye') >= 0) fayeNode.nodeValue = fayeN(fayeNode.nodeValue);
+  fayeBox.querySelectorAll('[aria-label],[placeholder]').forEach(function(e) {
+    ['aria-label', 'placeholder'].forEach(function(a) { var v = e.getAttribute(a); if (v && v.indexOf('Faye') >= 0) e.setAttribute(a, fayeN(v)); });
+  });
+}
+if (FAYE_BL) { fayeBox.querySelector('#fayeHome .faye-ico').textContent = '↙️'; fayeBox.querySelector('#fayeHome .faye-lbl').textContent = 'กลับมุมซ้ายล่าง'; }
 var fayeReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 var fayePaused = false, fayeHeld = false;
 var FAYE_SPEED = 1; // 1 = the artwork's own pace; lower = slower moves
@@ -150,9 +166,9 @@ var FAYE_REST = [15000, 25000]; // stands still (breathing) 15–25 s between id
 var faye = null;
 try { if (window.FayeCompanion) faye = FayeCompanion.mount(fayeHelp.querySelector('.faye-stage'), { interactive: false, speed: FAYE_SPEED, rest: FAYE_REST }); } catch (e) { faye = null; }
 // Until his drawings are in, a still Faye stands in and the 💬 cue stays hidden
-fayeBox.classList.add('loading');
+if (!fayeOff) fayeBox.classList.add('loading');
 if (faye) faye.ready.then(function() { fayeBox.classList.remove('loading'); }, function() { fayeBox.classList.remove('loading'); fayeBox.classList.add('no-art'); });
-else { fayeBox.classList.remove('loading'); fayeBox.classList.add('no-art'); }
+else if (!fayeOff) { fayeBox.classList.remove('loading'); fayeBox.classList.add('no-art'); }
 function fayeStore(k, v) {
   try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {}
   return null;
@@ -354,7 +370,7 @@ el('fayeBubble').addEventListener('click', function() { fayeBubbleHide(); fayeHe
 
 // ── What's in the panel ──
 var FAYE_TIPS = {
-  common: [['ย้าย Faye ยังไง?', 'กดที่ตัวผมค้างไว้แล้วลากไปวางตรงไหนก็ได้เลยครับ ผมจะจำที่นั้นไว้ในเครื่องนี้'], ['Faye หลับอยู่?', 'ถ้าไม่มีใครแตะหน้าจอสักชั่วครู่ (ราว 1 นาทีครึ่ง) ผมจะงีบครับ แตะตรงไหนก็ได้ผมก็ตื่นแล้ว']],
+  common: [['ย้าย ' + FAYE_SET.name + ' ยังไง?', 'กดที่ตัวผมค้างไว้แล้วลากไปวางตรงไหนก็ได้เลยครับ ผมจะจำที่นั้นไว้ในเครื่องนี้'], ['Faye หลับอยู่?', 'ถ้าไม่มีใครแตะหน้าจอสักชั่วครู่ (ราว 1 นาทีครึ่ง) ผมจะงีบครับ แตะตรงไหนก็ได้ผมก็ตื่นแล้ว']],
   orderlists: [
     ['สร้างรอบใหม่ยังไง?', 'กด “+ สร้างรายการใหม่” ที่แถบด้านบนครับ'],
     ['จัดลำดับรอบยังไง?', 'กดค้างที่พื้นที่ว่างของการ์ด แล้วลากไปวางบนการ์ดอีกใบ ลำดับนี้คือลำดับที่ลูกค้าเห็นในหน้าร้านครับ'],
@@ -536,7 +552,7 @@ function fayeWaiting() {
 function fayeChat(you, reply) { if (you) fayeYou(you); return fayeSays(reply); }
 function fayeGreet() {
   var unread = fayeUnread();
-  var hi = window.FayeVoice ? FayeVoice.line('greet', FayeVoice.part(new Date().getHours())) : fayeGreeting() + ' ให้ผมช่วยอะไรดีครับ?';
+  var hi = FAYE_SET.greeting || (window.FayeVoice ? FayeVoice.line('greet', FayeVoice.part(new Date().getHours())) : fayeGreeting() + ' ให้ผมช่วยอะไรดีครับ?');
   fayeSays(hi + (unread ? '\nมีเรื่องใหม่ ' + unread + ' เรื่องนะ ดูที่ ☰ เมนู → มีอะไรใหม่' : ''));
 }
 el('fayeClear').addEventListener('click', function() {
@@ -799,14 +815,14 @@ el('fayeAsk').addEventListener('submit', function(e) {
   }).withFailureHandler(function() { fayeDo('oops'); fayeTell('ขอโทษนะบอส ตอนนี้หัวผมตื้อไปแป๊บ… ลองถามใหม่อีกทีนะ'); })
     .adminFayeAsk(text, { panels: fayePanels(), tips: tips, history: history });
 });
-function fayeMenuLabel(id, text) { el(id).querySelector('.faye-lbl').textContent = text; }
+function fayeMenuLabel(id, text) { el(id).querySelector('.faye-lbl').textContent = fayeN(text); }
 function fayeView(name) {
   name = name || 'main';
   fayeHelp.querySelectorAll('.faye-view').forEach(function(v) { v.hidden = v.getAttribute('data-view') !== name; });
   el('fayeBack').hidden = name === 'main';
-  el('fayeWhere').textContent = name === 'main' ? '' : FAYE_VIEWS[name];
+  el('fayeWhere').textContent = name === 'main' ? '' : fayeN(FAYE_VIEWS[name]);
   if (name !== 'main') el('fayeMenu').open = true;
-  var you = name === 'main' ? '' : FAYE_VIEWS[name];
+  var you = name === 'main' ? '' : fayeN(FAYE_VIEWS[name]);
   var unread = fayeUnread();
   if (name === 'main') {
     if (!el('fayeLog').children.length) fayeGreet();
@@ -914,7 +930,7 @@ el('fayeMini').addEventListener('click', function() {
 });
 el('fayeHome').addEventListener('click', function() {
   fayeStore('fayePos', null); fayePlace(); fayeDo('hello');
-  fayeChat('', 'กลับมาอยู่มุมขวาล่างแล้วครับ');
+  fayeChat('', FAYE_BL ? 'กลับมาอยู่มุมซ้ายล่างแล้วครับ' : 'กลับมาอยู่มุมขวาล่างแล้วครับ');
 });
 // Tap outside closes his panel
 document.addEventListener('pointerdown', function(e) { if (fayeHelp.open && !fayeBox.contains(e.target)) fayeHelp.open = false; });
