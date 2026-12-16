@@ -423,6 +423,137 @@
     avatar: function (u) { return /^https:\/\/res\.cloudinary\.com\/[a-z0-9_-]+\/image\/upload\/[^\s"'<>()\\]+$/i.test(String(u || '')); }
   };
   window.KagaProfileRules = PROFILE_RULES;
+
+  // ตั้งค่าร้าน — app_settings 'shop'. Every field: type + default; the defaults are
+  // what the shop looks like today, so an empty record changes nothing. clean() keeps
+  // only known fields of the right type, so nothing else can be saved or shown.
+  // Shared with the admin page (window.KagaShopRules) and scripts/check-shop-settings.mjs.
+  // Public to customers through public_shop_settings(), except PRIVATE fields.
+  var SHOP_RULES = (function () {
+    var COLOR = /^#[0-9a-f]{6}$/i;
+    // a picture: Cloudinary upload, or one of the site's own files (img/...)
+    var PIC = /^(https:\/\/res\.cloudinary\.com\/[a-z0-9_-]+\/image\/upload\/[^\s"'<>()\\]+|img\/[a-z0-9._-]+(\?v=[a-z0-9]+)?)$/i;
+    var LINK = /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s"'<>\\]*)?$/i;
+    function text(v, max, lines) {
+      var s = String(v == null ? '' : v).replace(/\r\n?/g, '\n');
+      s = lines ? s.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n') : s.replace(/\s+/g, ' ');
+      s = s.replace(/[\u0000-\u0009\u000b-\u001f\u007f<>]/g, '').trim();
+      return PROFILE_RULES.count(s) <= max && s.length <= max * 4 ? s : null;
+    }
+    var T = function (d, max, lines) { return { d: d, ok: function (v) { return text(v, max, lines); } }; };
+    var B = function (d) { return { d: d, ok: function (v) { return typeof v === 'boolean' ? v : null; } }; };
+    var C = function (d) { return { d: d, ok: function (v) { return COLOR.test(String(v)) ? String(v).toUpperCase() : null; } }; };
+    var E = function (d, of) { return { d: d, ok: function (v) { return of.indexOf(v) >= 0 ? v : null; } }; };
+    var R = function (d, re) { return { d: d, ok: function (v) { v = String(v == null ? '' : v).trim(); return v === '' || re.test(v) ? v : null; } }; };
+    var N = function (d, lo, hi) { return { d: d, ok: function (v) { return typeof v === 'number' && v >= lo && v <= hi ? Math.round(v) : null; } }; };
+    var TAB_IDS = ['pay', 'arrive', 'balance', 'ship', 'done'];
+    var TABS = {
+      d: [
+        { id: 'pay', show: true, label: 'รอชำระเงิน', empty: 'ไม่มีรายการที่รอชำระเงิน' },
+        { id: 'arrive', show: true, label: 'รอสินค้าถึงไทย', empty: 'ไม่มีรายการที่รอสินค้าถึงไทย' },
+        { id: 'balance', show: true, label: 'ชำระส่วนที่เหลือ / ค่าส่ง', empty: 'ยังไม่มีบิลค่าส่ง — ร้านจะสรุปยอดให้เมื่อสินค้าถึงไทย' },
+        { id: 'ship', show: true, label: 'กำลังจัดส่ง', empty: 'ไม่มีพัสดุที่กำลังเดินทาง' },
+        { id: 'done', show: true, label: 'สำเร็จแล้ว', empty: 'ยังไม่มีรายการที่ส่งถึงแล้ว' }
+      ],
+      // every tab once, in the chosen order; at least one shown
+      ok: function (v) {
+        if (!Array.isArray(v) || v.length !== TAB_IDS.length) return null;
+        var seen = {}, out = [];
+        for (var i = 0; i < v.length; i++) {
+          var t = v[i] || {}, label = text(t.label, 30), empty = text(t.empty, 120);
+          if (TAB_IDS.indexOf(t.id) < 0 || seen[t.id] || typeof t.show !== 'boolean' || !label || empty === null) return null;
+          seen[t.id] = 1; out.push({ id: t.id, show: t.show, label: label, empty: empty });
+        }
+        return out.some(function (t) { return t.show; }) ? out : null;
+      }
+    };
+    var SPEC = {
+      info: {
+        name: T('Kagayaku Shop', 40), shortName: T('Order Hub', 12), tagline: T('', 80),
+        logo: R('img/logo-256.webp', PIC), icon: R('img/logo-512.png', PIC),
+        line: R('', LINK), facebook: R('', LINK), instagram: R('', LINK), tiktok: R('', LINK),
+        phone: R('', /^0[0-9]{8,9}$/), address: T('', 200, true)
+      },
+      theme: {
+        preset: E('pink', ['pink', 'custom']), primary: C('#E4639B'), accent: C('#FF8FB8'),
+        bg: C('#FFF3F8'), text: C('#4A2E3D'), radius: N(18, 0, 28),
+        font: E('Noto Sans Thai', ['Noto Sans Thai', 'Prompt', 'Sarabun'])
+      },
+      order: {
+        announceOn: B(false), announce: T('', 200, true), announceColor: C('#E4639B'),
+        needPhone: B(true), cartNote: T('', 300, true), showYuan: B(false), soldOut: E('show', ['show', 'hide'])
+      },
+      status: { tabs: TABS, slipUpload: B(true) },
+      payment: {
+        bank: T('ธนาคารกสิกร', 40), accountName: T('ปิยธิดา ก.', 60), accountNo: R('094-8-44664-2', /^[0-9][0-9-]{5,19}$/),
+        truemoney: R('0802927553', /^0[0-9]{9}$/), qr: R('img/pay-qr.png?v=2', PIC),
+        howTo: T('', 300, true), depositWord: T('มัดจำ', 20)
+      },
+      season: {
+        xmas: E('auto', ['auto', 'on', 'off']), xmasFrom: R('12-01', /^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/),
+        xmasTo: R('01-06', /^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/), xmasIntro: B(true)
+      },
+      faye: {
+        on: B(true), onIndex: B(false), onStatus: B(false), onAdmin: B(true), onPos: B(false),
+        name: T('Faye', 20), greeting: T('', 120), size: E('m', ['s', 'm', 'l']), corner: E('br', ['br', 'bl']),
+        note: T('', 500, true)
+      }
+    };
+    var PRIVATE = { faye: ['note'] }; // never sent to customers (faye-chat reads it server-side)
+    function defaults(section) {
+      var o = {}, spec = SPEC[section];
+      for (var k in spec) o[k] = JSON.parse(JSON.stringify(spec[k].d));
+      return o;
+    }
+    // A section from the admin → { value } with only known, valid fields, or { error: field }
+    function clean(section, v) {
+      var spec = SPEC[section];
+      if (!spec) return { error: section };
+      v = v && typeof v === 'object' ? v : {};
+      var out = {};
+      for (var k in spec) {
+        if (!(k in v)) { out[k] = JSON.parse(JSON.stringify(spec[k].d)); continue; }
+        var c = spec[k].ok(v[k]);
+        if (c === null) return { error: k };
+        out[k] = c;
+      }
+      return { value: out };
+    }
+    // What a page uses: saved values over defaults, anything invalid falls back to the default
+    function merged(saved) {
+      var out = {};
+      for (var s in SPEC) {
+        var d = defaults(s), v = (saved && saved[s]) || {};
+        for (var k in SPEC[s]) {
+          var c = k in v ? SPEC[s][k].ok(v[k]) : null;
+          if (c !== null) d[k] = c;
+        }
+        out[s] = d;
+      }
+      return out;
+    }
+    return { SPEC: SPEC, PRIVATE: PRIVATE, sections: Object.keys(SPEC), defaults: defaults, clean: clean, merged: merged };
+  })();
+  window.KagaShopRules = SHOP_RULES;
+
+  // Each page: the cached copy now (the inline <head> script already applied its
+  // colours before first paint), then the server's copy; 'kaga-shop' fires on change.
+  var SHOP_CACHE = 'kaga-shop';
+  function shopCache() { try { return JSON.parse(localStorage.getItem(SHOP_CACHE) || '{}') || {}; } catch (e) { return {}; } }
+  window.KagaShop = SHOP_RULES.merged(shopCache().s);
+  async function refreshShop() {
+    if (!sb) return window.KagaShop;
+    var r = await sb.rpc('public_shop_settings');
+    if (r.error) throw new Error(r.error.message);
+    var pub = r.data && typeof r.data === 'object' ? r.data : {};
+    if (JSON.stringify(shopCache().s || {}) === JSON.stringify(pub)) return window.KagaShop;
+    try { localStorage.setItem(SHOP_CACHE, JSON.stringify({ s: pub, vars: {} })); } catch (e) { /* private mode: no cache */ }
+    window.KagaShop = SHOP_RULES.merged(pub);
+    document.dispatchEvent(new CustomEvent('kaga-shop', { detail: window.KagaShop }));
+    return window.KagaShop;
+  }
+  // Before the migration is run the call fails: the pages just keep today's look
+  if (sb) refreshShop().catch(function () {});
   function profileOf(u) {
     var m = (u && u.user_metadata) || {};
     var email = String((u && u.email) || '');
@@ -2614,6 +2745,39 @@
         if (r.error) return err(r.error.message);
         return ok({});
       } catch (e) { return e.__json || err(e.message || e); }
+    },
+
+    // ตั้งค่าร้าน (app_settings 'shop'). Admin: the whole record, saved values only.
+    adminGetShopSettings: async function () {
+      try {
+        requireSb(); await requireAdmin();
+        var r = await sb.from('app_settings').select('value').eq('key', 'shop').maybeSingle();
+        if (r.error) return err(r.error.message);
+        var saved = (r.data && r.data.value) || {};
+        return ok({ saved: saved, settings: SHOP_RULES.merged(saved) });
+      } catch (e) { return e.__json || err(e.message || e); }
+    },
+
+    // One section at a time (each card has its own Save); null = back to the defaults
+    adminSaveShopSettings: async function (section, value) {
+      try {
+        requireSb(); await requireAdmin();
+        var c = value === null ? { value: null } : SHOP_RULES.clean(section, value);
+        if (c.error) return err('ค่าไม่ถูกต้อง: ' + c.error);
+        var r = await sb.rpc('admin_save_shop_section', { p_section: section, p_value: c.value });
+        if (r.error) {
+          if (/admin_save_shop_section/.test(r.error.message || '')) return err('รันไฟล์ supabase/migrations/2026-12-16-shop-settings.sql ใน SQL Editor ก่อน');
+          return err(r.error.message);
+        }
+        await refreshShop();
+        return ok({ settings: window.KagaShop });
+      } catch (e) { return e.__json || err(e.message || e); }
+    },
+
+    // Anyone (customer pages too): the public part, merged over the defaults
+    getPublicShopSettings: async function () {
+      try { await refreshShop(); return ok({ settings: window.KagaShop }); }
+      catch (e) { return err(e.message || e); }
     },
 
     // ════════════════════════════════════════════════════════
