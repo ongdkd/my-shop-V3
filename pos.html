@@ -6,6 +6,10 @@
      talk to those (inline handlers are still allowed: the pages use them) -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src 'self' https://hbboruauvxywsklffmhn.supabase.co wss://hbboruauvxywsklffmhn.supabase.co https:">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>
+// ตั้งค่าร้าน: the shop's cached colours, before first paint (js/api.js keeps the cache fresh)
+(function(){try{var v=JSON.parse(localStorage.getItem('kaga-shop')||'{}').vars||{},c='';for(var k in v)if(/^--[a-z0-9-]{1,40}$/.test(k)&&/^[#(),.%\w\s'"-]{1,120}$/.test(v[k]))c+=k+':'+v[k]+';\n';if(c){var s=document.createElement('style');s.id='kaga-shop-vars';s.textContent='html:root{\n'+c+'}';document.head.appendChild(s);}}catch(e){}})();
+</script>
 <link rel="icon" type="image/png" href="img/logo-64.png">
 <link rel="apple-touch-icon" href="img/logo-180.png">
 <link rel="manifest" href="admin.webmanifest">
@@ -213,7 +217,7 @@ var POS_INIT_LIST_NAME = __posQuery.get('listName') || 'POS';
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous"></script>
 <script src="js/config.js?v=20261215k"></script>
-<script src="js/api.js?v=20261216a"></script>
+<script src="js/api.js?v=20261216b"></script>
 <script>
 // Guard: POS is admin-only — send signed-out visitors to the login page
 // instead of showing a half-working interface with an error overlay
