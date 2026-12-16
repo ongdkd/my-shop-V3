@@ -12,6 +12,13 @@ var selectedSheetId = null, hubOrderLists = [];
 var html2CanvasLoader = null;
 
 function isValidPhone(p) { return /^0[6-9]\d{8}$/.test(p.replace(/[-\s]/g,'')); }
+// ตั้งค่าร้าน (window.KagaShop from js/api.js): the shop's word for a deposit, whether a phone
+// number is required, yuan prices, and whether sold-out items show
+function shopOrder() { return window.KagaShop ? KagaShop.order : { needPhone: true, showYuan: false, soldOut: 'show' }; }
+function depWord() { return window.KagaShop ? KagaShop.payment.depositWord : 'มัดจำ'; }
+function showPhoneOptional() { var e = document.getElementById('phoneOptional'); if (e) e.hidden = shopOrder().needPhone; }
+document.addEventListener('kaga-shop', function() { showPhoneOptional(); if (products.length) populateProductTable(); });
+showPhoneOptional();
 
 function escapeHtml(value) {
   return String(value === null || value === undefined ? '' : value)
@@ -249,7 +256,7 @@ function updateCartBadge() {
   // Deposits: say that the total is the deposit, and show the full price and what is left
   var fullSum = 0, dep = false;
   cart.forEach(function(ci) { fullSum += (Number(ci.fullPrice) || 0) * ci.qty; if (ci.isDeposit) dep = true; });
-  document.getElementById('cartTotalLabel').textContent = dep ? 'ยอดรวม (มัดจำ)' : 'ยอดรวม';
+  document.getElementById('cartTotalLabel').textContent = dep ? 'ยอดรวม ('+depWord()+')' : 'ยอดรวม';
   var fl = document.getElementById('cartFullLine');
   fl.hidden = !dep;
   if (dep) fl.innerHTML = '<span>ราคาเต็ม <b>' + formatCurrency(fullSum) + '</b></span><span>จ่ายส่วนที่เหลือทีหลัง <b>' + formatCurrency(fullSum - cartTotal()) + '</b></span>';
@@ -335,7 +342,7 @@ function renderCartSidebar() {
     }
     var pill = item.option ? '<div class="cart-item-option-pill">'+escapeHtml(optLabel(item.option))+'</div>' : '';
     var ptc = item.isDeposit ? 'deposit' : 'full';
-    var ptl = item.isDeposit ? 'มัดจำ' : 'ราคาเต็ม';
+    var ptl = item.isDeposit ? depWord() : 'ราคาเต็ม';
     html+='<div class="cart-item" id="ci-'+item.cartId+'">';
     html+='<div class="cart-item-header">';
     html+='<img src="'+escapeHtml(thumbImg(item.image, 160))+'" class="cart-item-img" data-fb="1" alt="">';
@@ -345,7 +352,7 @@ function renderCartSidebar() {
     if(oe) html+='<div style="margin:0 0 10px;">'+oe+'</div>';
     html+='<div class="cart-item-bottom">';
     html+=(item.depositPrice>0
-      ? '<label class="cart-deposit-toggle"><input type="checkbox" class="cdep" data-cid="'+item.cartId+'"'+(item.isDeposit?' checked':'')+'>  มัดจำ</label>'
+      ? '<label class="cart-deposit-toggle"><input type="checkbox" class="cdep" data-cid="'+item.cartId+'"'+(item.isDeposit?' checked':'')+'>  '+escapeHtml(depWord())+'</label>'
       : '<span></span>');
     html+='<div class="cart-qty-stepper"><button class="cqb" data-cid="'+item.cartId+'" data-d="-1" aria-label="ลดจำนวน '+escapeHtml(item.name)+'">&#x2212;</button><span id="cqty-'+item.cartId+'">'+item.qty+'</span><button class="cqb" data-cid="'+item.cartId+'" data-d="1" aria-label="เพิ่มจำนวน '+escapeHtml(item.name)+'">&#x2B;</button></div>';
     html+='<div class="cart-item-price-block"><div class="cart-price-type '+ptc+'" id="ctype-'+item.cartId+'">'+ptl+'</div><div class="cart-item-price" id="cprice-'+item.cartId+'">'+formatCurrency(item.unitPrice*item.qty)+'</div></div>';
@@ -386,7 +393,7 @@ function editCartDeposit(cid,use){
   item.isDeposit=use; item.unitPrice=use?item.depositPrice:item.fullPrice;
   var p=document.getElementById('cprice-'+cid),t=document.getElementById('ctype-'+cid);
   if(p) p.textContent=formatCurrency(item.unitPrice*item.qty);
-  if(t){t.textContent=use?'มัดจำ':'ราคาเต็ม';t.className='cart-price-type '+(use?'deposit':'full');}
+  if(t){t.textContent=use?depWord():'ราคาเต็ม';t.className='cart-price-type '+(use?'deposit':'full');}
   updateCartBadge();
 }
 function removeCartItem(cid){cart=cart.filter(function(i){return i.cartId!==cid;});renderCartSidebar();}
@@ -417,8 +424,8 @@ function checkoutFromCart() {
   var nameErr=customerNameError(name);
   if(nameErr){closeCart();setTimeout(function(){showMessage(nameErr,'error');highlightInputError('customerName');},350);return;}
   var phone=(document.getElementById('customerPhone').value||'').trim();
-  if(!phone){closeCart();setTimeout(function(){showMessage('กรุณากรอกเบอร์โทรก่อนนะคะ','error');highlightInputError('customerPhone');},350);return;}
-  if(!isValidPhone(phone)){closeCart();setTimeout(function(){showMessage('เบอร์โทรไม่ถูกต้อง (06x/08x/09x 10 หลัก)','error');highlightInputError('customerPhone');},350);return;}
+  if(!phone&&shopOrder().needPhone){closeCart();setTimeout(function(){showMessage('กรุณากรอกเบอร์โทรก่อนนะคะ','error');highlightInputError('customerPhone');},350);return;}
+  if(phone&&!isValidPhone(phone)){closeCart();setTimeout(function(){showMessage('เบอร์โทรไม่ถูกต้อง (06x/08x/09x 10 หลัก)','error');highlightInputError('customerPhone');},350);return;}
   closeCart();
   var total=0,hasDeposit=false,items=[];
   for(var i=0;i<cart.length;i++){
@@ -459,6 +466,7 @@ function populateProductTable() {
   var tbody=document.querySelector('#productTable tbody'); tbody.innerHTML='';
   for(var pi=0;pi<products.length;pi++){
     var p=products[pi];
+    if(shopOrder().soldOut==='hide'&&p.remaining!==Infinity&&p.remaining<=0) continue;
     var s2=sid(p.id);
     var opts=Array.isArray(p.options)?p.options.filter(function(o){return o&&String(o).trim();}):[];
     var optHtml='';
@@ -481,10 +489,10 @@ function populateProductTable() {
     row.className = (soldOut ? 'sold-out' : '') + (hasDep ? '' : ' no-dep');
     row.innerHTML=
       '<td class="prod-img-cell"><img src="'+escapeHtml(thumbImg(p.image, 600))+'" alt="'+escapeHtml(p.name||'')+'" class="product-image" loading="lazy" width="50" height="50" data-fb="1">'+(soldOut?'<span class="sold-out-tag">หมดแล้ว</span>':'')+(!soldOut&&wasPrice(p)?'<span class="sale-badge">'+escapeHtml(Discount.label(p))+'</span>':'')+'</td>'+
-      '<td class="prod-name-cell"><span class="prod-name">'+escapeHtml(p.name||'')+'</span>'+optHtml+'</td>'+
+      '<td class="prod-name-cell"><span class="prod-name">'+escapeHtml(p.name||'')+'</span>'+(shopOrder().showYuan&&Number(p.yuan)>0?'<span class="yuan-price">¥'+(Math.round(p.yuan*100)/100).toLocaleString('th-TH',{maximumFractionDigits:2})+'</span>':'')+optHtml+'</td>'+
       '<td class="center-align prod-price-cell">'+priceHtml(p)+'</td>'+
       '<td class="center-align prod-dep-cell">'+(hasDep
-        ? '<button type="button" class="dep-toggle" aria-pressed="false" data-psid="'+s2+'"'+(soldOut?' disabled':'')+' aria-label="จ่ายมัดจำ '+shortPrice(p.deposit)+'">มัดจำ</button>'
+        ? '<button type="button" class="dep-toggle" aria-pressed="false" data-psid="'+s2+'"'+(soldOut?' disabled':'')+' aria-label="จ่าย'+escapeHtml(depWord())+' '+shortPrice(p.deposit)+'">'+escapeHtml(depWord())+'</button>'
         : '<span class="no-dep-dash">&#x2014;</span>')+'</td>'+
       '<td class="prod-action-cell"><button class="add-to-cart-btn atcbtn" data-psid="'+s2+'"'+(soldOut?' disabled':'')+' aria-label="ซื้อเลย '+escapeHtml(p.name||'')+' ราคา '+shortPrice(p.price)+'">'+(soldOut?'หมดแล้ว':buyLabel(p.price,wasPrice(p)))+'</button></td>';
   }
@@ -576,13 +584,13 @@ function setPendingDep(s2,v){
         first.qty+=i.qty; return false;
       });
       updateCartBadge();
-      showMessage(p.pendingDeposit?'เปลี่ยนสินค้าในตะกร้าเป็นมัดจำแล้วค่ะ':'เปลี่ยนสินค้าในตะกร้าเป็นราคาเต็มแล้วค่ะ','success');
+      showMessage(p.pendingDeposit?'เปลี่ยนสินค้าในตะกร้าเป็น'+depWord()+'แล้วค่ะ':'เปลี่ยนสินค้าในตะกร้าเป็นราคาเต็มแล้วค่ะ','success');
     }
   }
   var row=document.querySelector('#productTable .atcbtn[data-psid="'+s2+'"]'); row=row&&row.closest('tr'); if(!row) return;
   var t=row.querySelector('.dep-toggle'); if(t){t.setAttribute('aria-pressed',p.pendingDeposit?'true':'false');t.classList.toggle('on',p.pendingDeposit);}
   var b=row.querySelector('.atcbtn');
-  if(b&&!b.disabled){var price=p.pendingDeposit?p.deposit:p.price;b.innerHTML=buyLabel(price,p.pendingDeposit?0:wasPrice(p));b.setAttribute('aria-label','ซื้อเลย '+(p.name||'')+' ราคา '+shortPrice(price)+(p.pendingDeposit?' (มัดจำ)':''));}
+  if(b&&!b.disabled){var price=p.pendingDeposit?p.deposit:p.price;b.innerHTML=buyLabel(price,p.pendingDeposit?0:wasPrice(p));b.setAttribute('aria-label','ซื้อเลย '+(p.name||'')+' ราคา '+shortPrice(price)+(p.pendingDeposit?' ('+depWord()+')':''));}
 }
 // "฿120" / "฿1,250.50" — compact price for card buttons
 function shortPrice(n){return '฿'+(Number(n)||0).toLocaleString('th-TH',{maximumFractionDigits:2});}
@@ -598,7 +606,7 @@ function renderSummaryUI(cache) {
   var m='<div class="summary-meta-chip">&#x1F464; '+escapeHtml(cache.customerName)+'</div>';
   if(cache.customerPhone) m+='<div class="summary-meta-chip">&#x1F4DE; '+escapeHtml(cache.customerPhone)+'</div>';
   m+='<div class="summary-meta-chip">&#x1F4E6; '+tq+' ชิ้น</div>';
-  if(cache.hasDeposit) m+='<div class="summary-meta-chip accent">&#x1F4B0; มีรายการมัดจำ</div>';
+  if(cache.hasDeposit) m+='<div class="summary-meta-chip accent">&#x1F4B0; มีรายการ'+escapeHtml(depWord())+'</div>';
   document.getElementById('summaryMeta').innerHTML=m;
   var html='<ul style="list-style:none;padding:0;margin:0;">';
   for(var j=0;j<cache.items.length;j++){var it=cache.items[j];html+=buildItemHtml(it.image,it.name,it.selectedOption,it.quantity,it.unitPrice,it.total,it.isDeposit,it.fullPrice*it.quantity);}
@@ -611,7 +619,7 @@ function renderSummaryUI(cache) {
     html+='</div>';
   }
   document.getElementById('summaryContent').innerHTML=html;
-  document.getElementById('totalPrice').textContent=cache.hasDeposit?formatCurrency(cache.total)+' (มัดจำ)':formatCurrency(cache.total);
+  document.getElementById('totalPrice').textContent=cache.hasDeposit?formatCurrency(cache.total)+' ('+depWord()+')':formatCurrency(cache.total);
   var sFull=0; cache.items.forEach(function(it){sFull+=(Number(it.fullPrice)||0)*it.quantity;});
   var sfl=document.getElementById('summaryFullLine'); sfl.hidden=!cache.hasDeposit;
   if(cache.hasDeposit) sfl.innerHTML='<span>ราคาเต็ม <b>'+formatCurrency(sFull)+'</b></span><span>จ่ายส่วนที่เหลือทีหลัง <b>'+formatCurrency(sFull-cache.total)+'</b></span>';
@@ -651,7 +659,7 @@ function onOrderSuccess(gifted){
   var html='<div class="summary-meta receipt-meta"><div class="summary-meta-chip">&#x1F464; '+escapeHtml(currentOrder.customerName)+'</div>';
   if(currentOrder.customerPhone) html+='<div class="summary-meta-chip">&#x1F4DE; '+escapeHtml(currentOrder.customerPhone)+'</div>';
   html+='<div class="summary-meta-chip">&#x1F4E6; '+tq+' ชิ้น</div>';
-  if(currentOrder.hasDeposit) html+='<div class="summary-meta-chip accent">&#x1F4B0; มีรายการมัดจำ</div>';
+  if(currentOrder.hasDeposit) html+='<div class="summary-meta-chip accent">&#x1F4B0; มีรายการ'+escapeHtml(depWord())+'</div>';
   html+='</div><ul style="list-style:none;padding:0;margin:0;">';
   var total=0,full=0,hasDeposit=false;
   for(var i=0;i<currentOrder.items.length;i++){
@@ -672,7 +680,7 @@ function onOrderSuccess(gifted){
   document.getElementById('orderSummary').innerHTML=html;
   // Paid already? The status page opens the slip form for this order
   document.getElementById('sendSlipBtn').href='status.html?name='+encodeURIComponent(currentOrder.customerName)+'&pay='+encodeURIComponent(selectedSheetId||'');
-  document.getElementById('orderTotal').textContent=hasDeposit?formatCurrency(total)+' (มัดจำ)':formatCurrency(total);
+  document.getElementById('orderTotal').textContent=hasDeposit?formatCurrency(total)+' ('+depWord()+')':formatCurrency(total);
   var ofl=document.getElementById('orderFullLine'); ofl.hidden=!hasDeposit;
   ofl.innerHTML=hasDeposit?'<span>ราคาเต็ม <b>'+formatCurrency(full)+'</b></span><span>จ่ายส่วนที่เหลือทีหลัง <b>'+formatCurrency(full-total)+'</b></span>':'';
   showMessage('ยืนยันคำสั่งซื้อเรียบร้อยแล้ว','success');
@@ -961,10 +969,10 @@ function selectOrderList(sheetId){
   var name=(document.getElementById('customerName').value||'').trim();
   var nameErr=customerNameError(name);
   var phone=(document.getElementById('customerPhone').value||'').trim();
-  if(!name&&!phone){showMessage('กรุณากรอกชื่อลูกค้าและเบอร์โทรก่อนนะคะ','error');highlightInputError('customerPhone');highlightInputError('customerName');return;}
+  if(!name&&!phone&&shopOrder().needPhone){showMessage('กรุณากรอกชื่อลูกค้าและเบอร์โทรก่อนนะคะ','error');highlightInputError('customerPhone');highlightInputError('customerName');return;}
   if(nameErr){showMessage(nameErr,'error');highlightInputError('customerName');return;}
-  if(!phone){showMessage('กรุณากรอกเบอร์โทรก่อนเลือกรายการสั่งซื้อนะคะ','error');highlightInputError('customerPhone');return;}
-  if(!isValidPhone(phone)){showMessage('เบอร์โทรไม่ถูกต้อง (06x/08x/09x 10 หลัก)','error');highlightInputError('customerPhone');return;}
+  if(!phone&&shopOrder().needPhone){showMessage('กรุณากรอกเบอร์โทรก่อนเลือกรายการสั่งซื้อนะคะ','error');highlightInputError('customerPhone');return;}
+  if(phone&&!isValidPhone(phone)){showMessage('เบอร์โทรไม่ถูกต้อง (06x/08x/09x 10 หลัก)','error');highlightInputError('customerPhone');return;}
   // Remember validated details so returning customers skip retyping
   try{localStorage.setItem('_custName',name);localStorage.setItem('_custPhone',phone);}catch(e){}
   selectedSheetId=sheetId;

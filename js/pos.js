@@ -1068,7 +1068,9 @@ function renderPayment() {
   var qrWrap = document.createElement('div');
   qrWrap.className = 'pay-qr-wrap';
   var qrImg = document.createElement('img');
-  qrImg.src = 'img/pay-qr.png';
+  // ตั้งค่าร้าน → การชำระเงิน (window.KagaShop from js/api.js): the QR and accounts
+  var pay = window.KagaShop ? KagaShop.payment : null;
+  qrImg.src = !pay || /^img\//.test(pay.qr) ? 'img/pay-qr.png' : cdnThumb(pay.qr, 600);
   qrImg.alt = 'QR ชำระเงินของร้าน';
   qrImg.style.cssText = 'width:168px;height:auto;border-radius:8px;display:block;margin:0 auto;';
   qrWrap.appendChild(qrImg);
@@ -1077,7 +1079,9 @@ function renderPayment() {
   var payInfo = document.createElement('div');
   payInfo.className = 'pay-qr-label';
   payInfo.style.cssText = 'line-height:1.7;text-align:center;';
-  payInfo.innerHTML = 'TrueMoney: 0802927553<br>ธนาคารกสิกร: 094-8-44664-2<br>ชื่อบัญชี: ปิยธิดา ก.';
+  (pay ? [pay.truemoney && 'TrueMoney: ' + pay.truemoney, pay.accountNo && pay.bank + ': ' + pay.accountNo, pay.accountName && 'ชื่อบัญชี: ' + pay.accountName]
+       : ['TrueMoney: 0802927553', 'ธนาคารกสิกร: 094-8-44664-2', 'ชื่อบัญชี: ปิยธิดา ก.'])
+    .filter(Boolean).forEach(function(t, i) { if (i) payInfo.appendChild(document.createElement('br')); payInfo.appendChild(document.createTextNode(t)); });
   qrCard.appendChild(payInfo);
 
   container.appendChild(qrCard);

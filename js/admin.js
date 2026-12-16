@@ -7777,8 +7777,18 @@ var SUMMARY_KEYS = [
   ['{วันของเข้า}', 'วันที่สินค้าเข้า เช่น ส. 31/10'],
   ['{รอบ1}', 'รอบส่งที่ 1 เช่น พ. 4/11'],
   ['{รอบ2}', 'รอบส่งที่ 2 เช่น ส. 7/11'],
-  ['{ตัดรอบ}', 'วันก่อนรอบ 1 เช่น อ.']
+  ['{ตัดรอบ}', 'วันก่อนรอบ 1 เช่น อ.'],
+  ['{ช่องทางโอน}', 'บัญชีรับโอนจาก ⚙️ ตั้งค่าร้าน → การชำระเงิน']
 ];
+// The accounts lines of the message, from ตั้งค่าร้าน → การชำระเงิน (today's lines while unchanged)
+var PAY_LINES_DEFAULT = '•TrueMoney : 080-292-7553\n\n•กสิกรไทย : 094-8-44664-2\n\n•ชื่อบัญชี : ปิยธิดา ก.';
+function payLines() {
+  var p = window.KagaShop && KagaShop.payment, d = window.KagaShopRules && KagaShopRules.defaults('payment');
+  if (!p || !d || ['truemoney', 'bank', 'accountNo', 'accountName'].every(function(k) { return p[k] === d[k]; })) return PAY_LINES_DEFAULT;
+  var tm = p.truemoney.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3');
+  return [p.truemoney && '•TrueMoney : ' + tm, p.accountNo && '•' + p.bank + ' : ' + p.accountNo, p.accountName && '•ชื่อบัญชี : ' + p.accountName]
+    .filter(Boolean).join('\n\n');
+}
 var SUMMARY_DEFAULT =
   'สวัสดีครับ~ 💌 รายการที่ตัวเองสั่งไว้กำลังเดินทางมาถึงไทยแล้วนะคะ! ด้านล่างนี้คือรายละเอียดรายการที่สั่งไว้ที่กำลังจะเข้าไทยค่ะ รบกวนเช็กชื่อและจำนวนสินค้าอีกทีนะคะ 😊\n\n' +
   '{รายการ}\n\n' +
@@ -7788,9 +7798,7 @@ var SUMMARY_DEFAULT =
   '{หยวน}\n\n' +
   '***หากพรีสินค้าที่พรีไว้แล้วต้องการรอส่งพร้อมกันรบกวนแจ้งได้เลยนะคะ\n\n' +
   '🌟 ช่องทางการโอน\n\n' +
-  '•TrueMoney : 080-292-7553\n\n' +
-  '•กสิกรไทย : 094-8-44664-2\n\n' +
-  '•ชื่อบัญชี : ปิยธิดา ก.\n\n' +
+  '{ช่องทางโอน}\n\n' +
   '***หากสแกนด้วยบัตรเครดิตรบกวน+2% นะคะ\n\n' +
   '🗓 รอบจัดส่ง\n' +
   'สินค้าเข้าไม่เกินวัน {วันของเข้า}\n\n' +
@@ -7823,7 +7831,8 @@ function summaryMessage(o) {
     '{รายการ}': lines.join('\n'), '{ค่าส่ง}': String(fee), '{ค้างชำระ}': fmt(rest), '{ยอดโอน}': fmt(rest + fee),
     '{หยวน}': yuan ? 'ยอดเงินหยวน ¥' + yuan : '', '{วันของเข้า}': thDay(o.arrive), '{รอบ1}': thDay(o.round1), '{รอบ2}': thDay(o.round2),
     // Transfers until 18:00 the day before round 1 make it into round 1
-    '{ตัดรอบ}': o.round1 ? TH_DAY[(o.round1.getDay() + 6) % 7] : 'อ.'
+    '{ตัดรอบ}': o.round1 ? TH_DAY[(o.round1.getDay() + 6) % 7] : 'อ.',
+    '{ช่องทางโอน}': payLines()
   };
   var t = _billSet.template || SUMMARY_DEFAULT;
   SUMMARY_KEYS.forEach(function(k) { t = t.split(k[0]).join(val[k[0]]); });

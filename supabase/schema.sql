@@ -340,7 +340,7 @@ begin
     return jsonb_build_object('status', 'Error', 'message', 'Invalid customer name');
   end if;
   v_phone := regexp_replace(coalesce(p_phone, ''), '[-[:space:]]', '', 'g');
-  if v_phone !~ '^0[6-9][0-9]{8}$' then
+  if v_phone !~ '^0[6-9][0-9]{8}$' and not (v_phone = '' and coalesce((select s.value #>> '{order,needPhone}' from public.app_settings s where s.key = 'shop') = 'false', false)) then
     return jsonb_build_object('status', 'Error', 'message', 'Invalid phone number');
   end if;
   if not exists (
@@ -2681,7 +2681,7 @@ begin
     return jsonb_build_object('status', 'Error', 'message', 'Invalid customer name');
   end if;
   v_phone := regexp_replace(coalesce(p_phone, ''), '[-[:space:]]', '', 'g');
-  if v_phone !~ '^0[6-9][0-9]{8}$' then
+  if v_phone !~ '^0[6-9][0-9]{8}$' and not (v_phone = '' and coalesce((select s.value #>> '{order,needPhone}' from public.app_settings s where s.key = 'shop') = 'false', false)) then
     return jsonb_build_object('status', 'Error', 'message', 'Invalid phone number');
   end if;
   if not v_admin and not exists (

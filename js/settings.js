@@ -87,6 +87,21 @@
     return { el: c, body: body };
   }
   function keyed(key, node) { node.setAttribute('data-key', key); return node; }
+  // An on/off switch bound to v[key]
+  function check(v, key, label, changed) {
+    var l = keyed(key, h('label', 'set-check'));
+    var i = h('input'); i.type = 'checkbox'; i.checked = !!v[key];
+    i.onchange = function () { v[key] = i.checked; if (changed) changed(); };
+    l.appendChild(i); l.appendChild(h('span', '', label));
+    return l;
+  }
+  // A drop-down bound to v[key]; opts = [[value, label], ...]
+  function choose(v, key, opts, changed) {
+    var sel = h('select', 'set-input');
+    opts.forEach(function (o) { var e = h('option', '', o[1]); e.value = o[0]; e.selected = v[key] === o[0]; sel.appendChild(e); });
+    sel.onchange = function () { v[key] = sel.value; if (changed) changed(); };
+    return sel;
+  }
 
   // At most 512px wide or tall; PNG stays PNG so a see-through logo keeps its see-through background
   function shrinkPic(dataUrl, png, done) {
@@ -101,8 +116,8 @@
     img.src = dataUrl;
   }
   // A picture: preview, upload (shrunk to 512px, then Cloudinary) and back to the shop's own
-  function picture(v, key, label, hint, changed) {
-    var d = R.defaults('info')[key];
+  function picture(v, key, label, hint, changed, section) {
+    var d = R.defaults(section || 'info')[key];
     var wrap = keyed(key, h('div', 'set-field set-pic'));
     wrap.appendChild(h('span', 'set-label', label));
     var row = h('div', 'set-pic-row');
@@ -297,6 +312,114 @@
     return c.el;
   }
 
+  // ── 3. หน้าสั่งซื้อ ──
+  function orderCard(start) {
+    var v = JSON.parse(JSON.stringify(start));
+    var c = card('order', '🛒', 'หน้าสั่งซื้อ', 'Basic', 'ประกาศบนหน้าสั่งซื้อ ช่องที่ลูกค้าต้องกรอก ข้อความใต้ตะกร้า ราคาหยวน และสินค้าที่หมดแล้ว',
+      function () { return v; }, function (now) { c.el.replaceWith(orderCard(now)); });
+    var bar = h('div', 'shop-announce');
+    function draw() {
+      bar.hidden = !(v.announceOn && v.announce);
+      bar.textContent = v.announce;
+      if (/^#[0-9A-F]{6}$/i.test(v.announceColor)) {
+        bar.style.background = v.announceColor;
+        bar.style.color = R.contrast('#FFFFFF', v.announceColor) >= 3 ? '#FFFFFF' : '#2A1F25';
+      }
+    }
+    var grid = h('div', 'set-grid');
+    grid.appendChild(check(v, 'announceOn', 'แสดงประกาศบนหน้าสั่งซื้อ', draw));
+    grid.appendChild(keyed('announce', field('ข้อความประกาศ / ต้อนรับ', box(v, 'announce', { lines: 3, max: 200, placeholder: 'เช่น ปิดรอบวันศุกร์ 20:00 น. ค่ะ' }, draw), 'ไม่เกิน 200 ตัวอักษร')));
+    var col = keyed('announceColor', h('div', 'set-field'));
+    col.appendChild(h('span', 'set-label', 'สีแถบประกาศ'));
+    var row = h('div', 'set-color');
+    var pick = h('input'); pick.type = 'color'; pick.value = v.announceColor.toLowerCase(); pick.setAttribute('aria-label', 'สีแถบประกาศ');
+    var hex = h('input', 'set-input set-hex'); hex.type = 'text'; hex.maxLength = 7; hex.value = v.announceColor; hex.spellcheck = false; hex.setAttribute('aria-label', 'สีแถบประกาศ (รหัสสี)');
+    pick.oninput = function () { v.announceColor = hex.value = pick.value.toUpperCase(); draw(); };
+    hex.oninput = function () { if (/^#[0-9a-f]{6}$/i.test(hex.value)) { v.announceColor = hex.value.toUpperCase(); pick.value = hex.value.toLowerCase(); draw(); } };
+    row.appendChild(pick); row.appendChild(hex); col.appendChild(row);
+    grid.appendChild(col);
+    grid.appendChild(check(v, 'needPhone', 'ลูกค้าต้องกรอกเบอร์โทร'));
+    grid.appendChild(keyed('cartNote', field('ข้อความใต้ตะกร้า', box(v, 'cartNote', { lines: 3, max: 300, placeholder: 'เช่น สินค้าพรีออเดอร์รอประมาณ 2–3 สัปดาห์' }), 'เว้นว่าง = ไม่แสดง')));
+    grid.appendChild(check(v, 'showYuan', 'แสดงราคาหยวน (¥) ใต้ราคาบาท'));
+    grid.appendChild(keyed('soldOut', field('สินค้าที่หมดแล้ว', choose(v, 'soldOut', [['show', 'แสดงว่า “หมดแล้ว” (ค่าเริ่มต้น)'], ['hide', 'ซ่อนจากหน้าสั่งซื้อ']]))));
+    c.body.appendChild(grid);
+    c.body.appendChild(h('p', 'set-hint', 'ชื่อ @ ยังต้องกรอกเสมอ ร้านใช้ชื่อนี้ค้นหาคำสั่งซื้อ · ถ้าไม่บังคับเบอร์โทร ลูกค้าที่ไม่ได้ใส่เบอร์จะลบรายการเองที่หน้าเช็คสถานะไม่ได้ ต้องแจ้งร้าน'));
+    var pv = h('div', 'set-preview');
+    pv.appendChild(h('div', 'set-preview-label', 'ตัวอย่างแถบประกาศ'));
+    pv.appendChild(bar);
+    c.body.appendChild(pv);
+    draw();
+    return c.el;
+  }
+
+  // ── 4. หน้าสถานะลูกค้า ──
+  function statusCard(start) {
+    var v = JSON.parse(JSON.stringify(start));
+    var c = card('status', '📦', 'หน้าสถานะลูกค้า', 'Basic', 'แท็บบนหน้าเช็คสถานะ: เลือกแท็บที่แสดง เรียงลำดับ เปลี่ยนชื่อ และข้อความตอนแท็บว่าง',
+      function () { return v; }, function (now) { c.el.replaceWith(statusCard(now)); });
+    var list = keyed('tabs', h('div', 'set-field set-tabs'));
+    function draw() {
+      list.textContent = '';
+      list.appendChild(h('span', 'set-label', 'แท็บ (บนลงล่าง = ซ้ายไปขวา)'));
+      v.tabs.forEach(function (t, i) {
+        var row = h('div', 'set-tab-row');
+        var top = h('div', 'set-tab-top');
+        var on = h('input'); on.type = 'checkbox'; on.checked = t.show; on.setAttribute('aria-label', 'แสดงแท็บ ' + t.label);
+        on.onchange = function () { t.show = on.checked; };
+        var name = h('input', 'set-input'); name.value = t.label; name.maxLength = 120; name.setAttribute('aria-label', 'ชื่อแท็บ');
+        name.oninput = function () { t.label = name.value; };
+        var up = makeBtn('btn btn-ghost btn-sm', '↑'); up.type = 'button'; up.disabled = i === 0; up.setAttribute('aria-label', 'เลื่อนขึ้น');
+        var dn = makeBtn('btn btn-ghost btn-sm', '↓'); dn.type = 'button'; dn.disabled = i === v.tabs.length - 1; dn.setAttribute('aria-label', 'เลื่อนลง');
+        up.onclick = function () { v.tabs.splice(i - 1, 0, v.tabs.splice(i, 1)[0]); draw(); };
+        dn.onclick = function () { v.tabs.splice(i + 1, 0, v.tabs.splice(i, 1)[0]); draw(); };
+        top.appendChild(on); top.appendChild(name); top.appendChild(up); top.appendChild(dn);
+        row.appendChild(top);
+        var empty = h('input', 'set-input'); empty.value = t.empty; empty.maxLength = 480; empty.placeholder = 'ข้อความตอนแท็บนี้ว่าง';
+        empty.setAttribute('aria-label', 'ข้อความตอนแท็บว่าง');
+        empty.oninput = function () { t.empty = empty.value; };
+        row.appendChild(empty);
+        list.appendChild(row);
+      });
+      list.appendChild(h('small', 'set-hint', 'ต้องแสดงอย่างน้อย 1 แท็บ · รายการในแท็บที่ซ่อนจะไปอยู่ในแท็บที่แสดงก่อนหน้า ไม่หายไปไหน'));
+    }
+    draw();
+    c.body.appendChild(list);
+    c.body.appendChild(check(v, 'slipUpload', 'ลูกค้าส่งสลิปได้ที่หน้าเช็คสถานะ'));
+    c.body.appendChild(h('p', 'set-hint', 'ปิดแล้ว: ปุ่มส่งสลิป / ที่อยู่จะหายไป และขึ้นข้อความให้ลูกค้าส่งสลิปทางแชทแทน'));
+    return c.el;
+  }
+
+  // ── 5. การชำระเงิน ──
+  function paymentCard(start) {
+    var v = JSON.parse(JSON.stringify(start));
+    var c = card('payment', '💳', 'การชำระเงิน', 'Basic', 'บัญชีรับโอน QR พร้อมเพย์ และข้อความวิธีชำระ ใช้กับหน้ายืนยันคำสั่งซื้อ หน้าส่งสลิป ใบสรุปคำสั่งซื้อ และหน้าจ่ายเงินของ POS',
+      function () { return v; }, function (now) { c.el.replaceWith(paymentCard(now)); });
+    var pv = h('div', 'set-pv-pay');
+    function draw() {
+      pv.textContent = '';
+      [v.truemoney && 'TrueMoney: ' + v.truemoney, v.accountNo && v.bank + ': ' + v.accountNo, v.accountName && 'ชื่อบัญชี: ' + v.accountName]
+        .forEach(function (t) { if (t) pv.appendChild(h('div', 'set-pv-payline', t)); });
+      String(v.howTo || '').split('\n').forEach(function (t) { if (t.trim()) pv.appendChild(h('p', 'set-pv-howto', t)); });
+      pv.appendChild(h('span', 'set-pv-pill', (v.depositWord || 'มัดจำ') + ' ฿500'));
+    }
+    var grid = h('div', 'set-grid');
+    grid.appendChild(keyed('bank', field('ธนาคาร', box(v, 'bank', { max: 40 }, draw))));
+    grid.appendChild(keyed('accountNo', field('เลขบัญชี', box(v, 'accountNo', { inputmode: 'numeric', placeholder: '094-8-44664-2' }, draw), 'ตัวเลข ใส่ขีดได้ · เว้นว่าง = ไม่แสดงบรรทัดนี้')));
+    grid.appendChild(keyed('accountName', field('ชื่อบัญชี', box(v, 'accountName', { max: 60 }, draw))));
+    grid.appendChild(keyed('truemoney', field('TrueMoney', box(v, 'truemoney', { type: 'tel', inputmode: 'numeric', placeholder: '0812345678' }, draw), 'เบอร์ 10 หลัก · เว้นว่าง = ไม่แสดง')));
+    grid.appendChild(picture(v, 'qr', 'รูป QR พร้อมเพย์', 'รูป QR จากแอปธนาคาร ลองสแกนหลังบันทึกทุกครั้ง', draw, 'payment'));
+    grid.appendChild(keyed('howTo', field('ข้อความวิธีชำระเงิน', box(v, 'howTo', { lines: 4, max: 300 }, draw), 'ใต้ช่องทางชำระเงินบนหน้ายืนยันคำสั่งซื้อ บรรทัดละย่อหน้า')));
+    grid.appendChild(keyed('depositWord', field('คำเรียกเงินมัดจำ', box(v, 'depositWord', { max: 20 }, draw), 'เช่น มัดจำ · จอง · ชำระก่อน')));
+    c.body.appendChild(grid);
+    c.body.appendChild(h('p', 'set-hint', 'ข้อความสรุปบิลใน “ถึงไทย / ส่งบิล” ใช้ {ช่องทางโอน} แทนเลขบัญชีได้ ถ้าเคยพิมพ์เลขบัญชีไว้ในข้อความ ให้แก้ที่ ⚙️ ตั้งค่าบิล ด้วย'));
+    var wrap = h('div', 'set-preview');
+    wrap.appendChild(h('div', 'set-preview-label', 'ตัวอย่างช่องทางชำระเงิน'));
+    wrap.appendChild(pv);
+    c.body.appendChild(wrap);
+    draw();
+    return c.el;
+  }
+
   window.renderSettingsPanel = function () {
     setTopbar('ตั้งค่าร้าน', 'ปรับหน้าร้านเองได้ ไม่ต้องแก้โค้ด');
     el('topbarActions').innerHTML = '';
@@ -315,6 +438,9 @@
       var wrap = h('div', 'set-wrap');
       wrap.appendChild(infoCard(res.settings.info));
       wrap.appendChild(themeCard(res.settings.theme));
+      wrap.appendChild(orderCard(res.settings.order));
+      wrap.appendChild(statusCard(res.settings.status));
+      wrap.appendChild(paymentCard(res.settings.payment));
       content.appendChild(wrap);
     });
   };

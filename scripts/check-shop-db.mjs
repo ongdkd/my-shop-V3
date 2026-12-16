@@ -67,4 +67,27 @@ assert.equal((await q(`select value->>'url' as u from public.app_settings where 
 await q('set role anon');
 await assert.rejects(q(`select public.admin_save_shop_section('info', '{}')`), /permission denied/);
 await q('reset role');
+// หน้าสั่งซื้อ → ต้องกรอกเบอร์โทร. The migration patches the live submit_order: put back the
+// function as it is today, run the migration (twice), then order with and without a phone
+await as('');
+const mig = fs.readFileSync(new URL('../supabase/migrations/2026-12-17-order-phone-optional.sql', import.meta.url), 'utf8');
+const [{ d: patched }] = await q(`select pg_get_functiondef('public.submit_order(uuid,text,text,jsonb,uuid)'::regprocedure) as d`);
+const NEW = mig.match(/v_new text := \$q\$(.*)\$q\$;/)[1], OLD = mig.match(/v_old text := \$q\$(.*)\$q\$;/)[1];
+assert.ok(patched.includes(NEW), 'schema.sql has the same phone check as the migration');
+await db.exec(patched.replace(NEW, () => OLD)); // (a function: OLD has a literal $')
+await db.exec(mig); await db.exec(mig);
+const [{ d: again }] = await q(`select pg_get_functiondef('public.submit_order(uuid,text,text,jsonb,uuid)'::regprocedure) as d`);
+assert.equal(again, patched, 'the migration gives exactly the schema.sql function');
+const [{ id: PL }] = await q(`insert into public.order_lists(name, status, display) values ('Phone','Open','Show') returning id`);
+await q(`insert into public.products(list_id, code, name, price, deposit, yuan, remaining, status, options, option_details)
+         values ($1,'A','Card',100,0,0,null,'Open','','[]'::jsonb)`, [PL]);
+const buy = async (phone) => (await q(`select public.submit_order($1, '@phone', $2, $3::jsonb, gen_random_uuid()) as r`,
+  [PL, phone, JSON.stringify([{ id: 'A', quantity: 1, isDeposit: false }])]))[0].r;
+assert.equal((await buy('')).message, 'Invalid phone number', 'phone required by default');
+assert.equal((await buy('0812345678')).status, 'Success');
+await q(`update public.app_settings set value = jsonb_set(value, '{order}', '{"needPhone":false}') where key = 'shop'`);
+assert.equal((await buy('')).status, 'Success', 'no phone when the shop turns it off');
+assert.equal((await buy('12345')).message, 'Invalid phone number', 'a typed phone must still be valid');
+await q(`update public.app_settings set value = value - 'order' where key = 'shop'`);
+assert.equal((await buy('')).message, 'Invalid phone number', 'back on with the default');
 console.log('shop settings db checks passed');

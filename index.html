@@ -28,7 +28,7 @@ try{KagaShopPaint(JSON.parse(localStorage.getItem('kaga-shop')||'{}')||{});}catc
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/index.css?v=20261216c">
-<link rel="stylesheet" href="css/theme-pink.css?v=20261216c">
+<link rel="stylesheet" href="css/theme-pink.css?v=20261217a">
 <script src="js/season.js?v=20261216c"></script>
 </head>
 <body>
@@ -49,6 +49,7 @@ try{KagaShopPaint(JSON.parse(localStorage.getItem('kaga-shop')||'{}')||{});}catc
     <div id="cartGifts" class="gift-box" style="display:none;" aria-live="polite"></div>
   </div>
   <div class="cart-footer">
+    <p class="cart-note" data-shop-text="order.cartNote" hidden></p>
     <div class="cart-total-row">
       <span class="cart-total-label" id="cartTotalLabel">ยอดรวม</span>
       <div class="cart-total-right">
@@ -72,6 +73,7 @@ try{KagaShopPaint(JSON.parse(localStorage.getItem('kaga-shop')||'{}')||{});}catc
 
 <div class="container" id="hubContainer">
   <div id="hubPage">
+    <div class="shop-announce" data-shop-announce role="note" hidden></div>
     <div class="hub-topbar">
       <div class="hub-brand">
         <img class="shop-logo" data-shop-img src="img/logo-256.webp" alt="" width="60" height="60">
@@ -98,7 +100,7 @@ try{KagaShopPaint(JSON.parse(localStorage.getItem('kaga-shop')||'{}')||{});}catc
         <div class="hub-hint" id="customerNameHint">ใส่ @ หน้าชื่อด้วยนะคะ เช่น @kagayaku</div>
       </div>
       <div class="hub-field">
-        <label class="hub-field-label" for="customerPhone">เบอร์โทร</label>
+        <label class="hub-field-label" for="customerPhone">เบอร์โทร<span class="hub-optional" id="phoneOptional" hidden> (ไม่บังคับ)</span></label>
         <div class="hub-input-group">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.61 3.4 2 2 0 0 1 3.6 1.22h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.84a16 16 0 0 0 6.29 6.29l.95-.95a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
           <input type="tel" id="customerPhone" placeholder="08x xxx xxxx" inputmode="numeric" autocomplete="tel">
@@ -179,7 +181,7 @@ try{KagaShopPaint(JSON.parse(localStorage.getItem('kaga-shop')||'{}')||{});}catc
       <div id="tagFilter" class="tag-filter" role="group" aria-label="กรองสินค้าตามตัวละครหรือประเภท" hidden></div>
       <div class="table-container">
         <table id="productTable">
-          <thead><tr><th>รูปภาพ</th><th>สินค้า</th><th>ราคาเต็ม</th><th>ราคามัดจำ</th><th>ตัวเลือก / จำนวน</th></tr></thead>
+          <thead><tr><th>รูปภาพ</th><th>สินค้า</th><th>ราคาเต็ม</th><th>ราคา<span data-shop-dep>มัดจำ</span></th><th>ตัวเลือก / จำนวน</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -222,19 +224,21 @@ try{KagaShopPaint(JSON.parse(localStorage.getItem('kaga-shop')||'{}')||{});}catc
     </div>
     <div class="card payment-info">
       <h3>&#x1F4B3; ช่องทางการชำระเงิน</h3>
-      <a href="img/pay-qr.png?v=2" download="kagayaku-pay-qr.png" class="qr-link" aria-label="บันทึกรูป QR โอนเงิน">
-        <img src="img/pay-qr.png?v=2" alt="QR พร้อมเพย์ของร้าน สำหรับโอนเงิน" class="qr-code" width="570" height="565" decoding="async" loading="lazy">
+      <a href="img/pay-qr.png?v=2" data-shop-qr download="kagayaku-pay-qr.png" class="qr-link" aria-label="บันทึกรูป QR โอนเงิน">
+        <img src="img/pay-qr.png?v=2" data-shop-qr alt="QR พร้อมเพย์ของร้าน สำหรับโอนเงิน" class="qr-code" width="570" height="565" decoding="async" loading="lazy">
       </a>
       <p class="qr-hint">แตะ / กดค้างที่รูปเพื่อบันทึก แล้วเลือก “สแกนจากรูป” ในแอปธนาคาร</p>
       <a class="btn-send-slip" id="sendSlipBtn" href="status.html">&#x1F4E4; โอนแล้ว? ส่งสลิปตรงนี้เลย</a>
       <ul>
-        <li>TrueMoney: 0802927553</li>
-        <li>ธนาคารกสิกร: 094-8-44664-2</li>
-        <li>ชื่อบัญชี: ปิยธิดา ก.</li>
+        <li data-shop-pay="TrueMoney: {truemoney}">TrueMoney: 0802927553</li>
+        <li data-shop-pay="{bank}: {accountNo}">ธนาคารกสิกร: 094-8-44664-2</li>
+        <li data-shop-pay="ชื่อบัญชี: {accountName}">ชื่อบัญชี: ปิยธิดา ก.</li>
       </ul>
+      <div class="pay-howto" data-shop-howto>
       <p>ขอบคุณลูกค้ามากนะคะที่มารับน้องๆไปอยู่ด้วย</p>
       <p>โอนแล้วกรุณาแจ้งสลิป พร้อมชื่อที่อยู่ เบอร์โทรศัพท์ได้เลยนะคะ</p>
       <p>เมื่อเสร็จแล้วกรุณาทำใจให้สบายรอน้องๆเดินทางไปหาลูกค้านะคะ</p>
+      </div>
     </div>
     <div class="confirmation-footer">
       <button class="btn-new-order" id="newOrderBtn">สั่งซื้อใหม่</button>
@@ -244,9 +248,9 @@ try{KagaShopPaint(JSON.parse(localStorage.getItem('kaga-shop')||'{}')||{});}catc
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous"></script>
 <script src="js/config.js?v=20261215k"></script>
-<script src="js/api.js?v=20261216c"></script>
+<script src="js/api.js?v=20261217a"></script>
 <script src="js/tags.js?v=20261113a"></script>
 <script src="js/discount.js?v=20261122p"></script>
-<script src="js/index.js?v=20261210a"></script>
+<script src="js/index.js?v=20261217a"></script>
 </body>
 </html>

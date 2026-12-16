@@ -490,7 +490,8 @@
       payment: {
         bank: T('ธนาคารกสิกร', 40), accountName: T('ปิยธิดา ก.', 60), accountNo: R('094-8-44664-2', /^[0-9][0-9-]{5,19}$/),
         truemoney: R('0802927553', /^0[0-9]{9}$/), qr: P('img/pay-qr.png?v=2'),
-        howTo: T('', 300, true), depositWord: T('มัดจำ', 20)
+        howTo: T('ขอบคุณลูกค้ามากนะคะที่มารับน้องๆไปอยู่ด้วย\nโอนแล้วกรุณาแจ้งสลิป พร้อมชื่อที่อยู่ เบอร์โทรศัพท์ได้เลยนะคะ\nเมื่อเสร็จแล้วกรุณาทำใจให้สบายรอน้องๆเดินทางไปหาลูกค้านะคะ', 300, true),
+        depositWord: T('มัดจำ', 20, false, true)
       },
       season: {
         xmas: E('auto', ['auto', 'on', 'off']), xmasFrom: R('12-01', /^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/),
@@ -618,8 +619,9 @@
     var square = function (u, n) { return /^https:\/\/res\.cloudinary\.com\//.test(u) ? u.replace('/image/upload/', '/image/upload/c_fill,w_' + n + ',h_' + n + ',f_png/') : u; };
     if (!de.hasAttribute('data-title0')) de.setAttribute('data-title0', document.title);
     document.title = de.getAttribute('data-title0').split(D.info.name).join(info.name).split(D.info.shortName).join(info.shortName);
+    // data-shop-text="name" = info.name; "order.cartNote" = another section's field
     all('[data-shop-text]').forEach(function (el) {
-      var v = info[el.getAttribute('data-shop-text')] || '';
+      var k = el.getAttribute('data-shop-text').split('.'), v = (k.length > 1 ? s[k[0]][k[1]] : info[k[0]]) || '';
       if (el.textContent !== v) el.textContent = v;
       el.hidden = !v;
     });
@@ -639,6 +641,36 @@
         box.appendChild(a);
       });
       box.hidden = !box.children.length;
+    });
+    // การชำระเงิน: data-shop-pay="{bank}: {accountNo}" (hidden when a field in it is empty),
+    // copy buttons, the QR picture and its download link, the instructions
+    var pay = s.payment, fill = function (t) { var gap = false; var out = t.replace(/\{(\w+)\}/g, function (m, k) { if (!pay[k]) gap = true; return pay[k] || ''; }); return gap ? '' : out; };
+    all('[data-shop-pay]').forEach(function (el) { var v = fill(el.getAttribute('data-shop-pay')); if (el.textContent !== v) el.textContent = v; el.hidden = !v; });
+    all('[data-shop-pay-copy]').forEach(function (b) {
+      var k = b.getAttribute('data-shop-pay-copy'), v = pay[k] || '';
+      var shown = k === 'truemoney' && /^0\d{9}$/.test(v) ? v.slice(0, 3) + '-' + v.slice(3, 6) + '-' + v.slice(6) : v;
+      b.textContent = (k === 'truemoney' ? 'TrueMoney' : pay.bank) + ' ';
+      b.appendChild(document.createElement('b')).textContent = shown;
+      b.setAttribute('data-copy', v.replace(/\D/g, ''));
+      b.hidden = !v;
+    });
+    var qr = pay.qr === D.payment.qr ? D.payment.qr : window.cdnThumb(pay.qr, 900);
+    all('img[data-shop-qr]').forEach(function (img) { if (img.getAttribute('src') !== qr) img.setAttribute('src', qr); });
+    all('a[data-shop-qr]').forEach(function (a) { a.setAttribute('href', pay.qr); });
+    all('[data-shop-howto]').forEach(function (box) {
+      if (pay.howTo === D.payment.howTo && !box.hasAttribute('data-shop-done')) return; // today's lines are in the page already
+      box.setAttribute('data-shop-done', '');
+      box.textContent = '';
+      pay.howTo.split('\n').forEach(function (t) { if (t.trim()) box.appendChild(document.createElement('p')).textContent = t; });
+    });
+    all('[data-shop-dep]').forEach(function (el) { el.textContent = pay.depositWord; });
+    // หน้าสั่งซื้อ: the announcement bar, in its colour with readable text
+    all('[data-shop-announce]').forEach(function (bar) {
+      var o = s.order;
+      bar.hidden = !(o.announceOn && o.announce);
+      bar.textContent = o.announce;
+      bar.style.background = o.announceColor;
+      bar.style.color = SHOP_RULES.contrast('#FFFFFF', o.announceColor) >= 3 ? '#FFFFFF' : '#2A1F25';
     });
     var meta = function (name, v) { var m = document.querySelector('meta[name="' + name + '"]'); if (m && v) m.setAttribute('content', v); };
     if (s.theme.primary !== D.theme.primary) meta('theme-color', s.theme.primary);
