@@ -43,7 +43,9 @@ for (const bad of ['javascript:alert(1)', 'http://res.cloudinary.com/a/image/upl
   'https://res.cloudinary.com/a/image/upload/x.png" onerror="x', '../config.js', 'img/../js/x.js', 'data:image/png;base64,AA'])
   assert.equal(c('info', { logo: bad }).error, 'logo', 'refused picture: ' + bad);
 assert.equal(c('info', { logo: 'https://res.cloudinary.com/dk5f1v2ro/image/upload/v1/shop/logo.png' }).value.logo.slice(0, 8), 'https://');
-assert.equal(c('info', { logo: '' }).value.logo, '', 'a picture can be cleared');
+assert.equal(c('info', { logo: '' }).value.logo, D.info.logo, 'an empty picture = the shop\'s own picture');
+assert.equal(c('info', { name: '  ' }).error, 'name', 'the shop needs a name');
+assert.equal(c('info', { shortName: '' }).error, 'shortName');
 assert.equal(c('info', { line: 'javascript://lin.ee/x' }).error, 'line', 'links must be https');
 assert.equal(c('info', { line: 'https://lin.ee/abc' }).value.line, 'https://lin.ee/abc');
 assert.equal(c('payment', { accountNo: '094-8-44664-2<' }).error, 'accountNo');
@@ -61,7 +63,8 @@ assert.equal(S.merged({ theme: { primary: 'javascript:x', accent: '#000000' } })
 assert.equal(S.merged({ theme: { accent: '#000000' } }).theme.accent, '#000000');
 
 // ── Defaults = today's shop ──
-assert.ok(html['index.html'].includes('<div class="hub-title">' + D.info.name + '</div>'), 'shop name');
+assert.ok(html['index.html'].includes('<div class="hub-title" data-shop-text="name">' + D.info.name + '</div>'), 'shop name');
+assert.ok(html['admin.html'].includes('<span data-shop-text="shortName">' + D.info.shortName + '</span>'), 'short name in the admin');
 assert.ok(html['status.html'].includes('alt="' + D.info.name + '"'), 'shop name on the status page');
 assert.equal(JSON.parse(manifest).short_name, D.info.shortName, 'home-screen name');
 assert.ok(html['index.html'].includes('src="' + D.info.logo + '"'), 'logo');
@@ -94,22 +97,65 @@ for (const [i, b] of boots.entries()) {
   assert.ok(html[PAGES[i]].indexOf(b.slice(0, 40)) < html[PAGES[i]].indexOf('</head>'), 'in <head>');
 }
 const bootJs = boots[0].replace(/^<script>|<\/script>$/g, '');
-function boot(vars) {
+function boot(cache, pathname = '/') {
   const made = [];
-  const doc = { head: { appendChild: (el) => made.push(el) }, createElement: () => ({}) };
-  const store = { getItem: () => JSON.stringify({ vars }) };
-  vm.runInNewContext(bootJs, { document: doc, localStorage: store, JSON });
-  return made.map((el) => el.textContent).join('');
+  const ctx = {
+    document: { head: { appendChild: (el) => made.push(el) }, createElement: () => ({}), getElementById: () => null },
+    localStorage: { getItem: () => JSON.stringify(cache) }, location: { pathname }, JSON, Object,
+  };
+  ctx.window = ctx;
+  vm.runInNewContext(bootJs, ctx);
+  return made.map((el) => el.textContent || el.href || '').join('');
 }
 assert.equal(boot({}), '', 'no saved colours = nothing added (today\'s look)');
-assert.equal(boot(undefined), '');
-assert.ok(boot({ '--primary': '#123456' }).includes('--primary:#123456;'));
-assert.ok(boot({ '--font': "'Prompt', sans-serif" }).includes("--font:'Prompt', sans-serif;"), 'font names with quotes');
+assert.equal(boot({ vars: undefined }), '');
+assert.equal(boot(null), '');
+assert.ok(boot({ vars: { '--primary': '#123456' } }).includes('--primary:#123456;'));
+assert.ok(boot({ shopVars: { '--font': "'Prompt', sans-serif" } }).includes("--font:'Prompt', sans-serif;"), 'font names with quotes');
+assert.equal(boot({ shopVars: { '--radius-md': '4px' } }, '/admin.html'), '', 'roundness and font: customer pages only');
+assert.ok(boot({ vars: { '--primary': '#123456' } }, '/pos').includes('--primary'), 'colours: every page');
+assert.ok(boot({ font: 'Prompt' }).includes('fonts.googleapis.com/css2?family=Prompt:'), 'the chosen font is loaded');
+assert.equal(boot({ font: 'x"><script>' }), '', 'only plain font names');
+assert.equal(boot({ font: 'Prompt' }, '/admin'), '');
 for (const bad of [{ '--primary': 'red}body{display:none' }, { '--x': '</style><script>alert(1)</script>' },
   { '--bg': 'url(https://evil.com/x.png)' }, { 'color': 'red' }, { '--a;b': 'red' }, { '--bg': 'red;--x:y' }])
-  assert.equal(boot(bad), '', 'refused: ' + JSON.stringify(bad));
-const evil = boot({ '--ok': '#111111', '--bad': '1}' });
+  assert.equal(boot({ vars: bad }), '', 'refused: ' + JSON.stringify(bad));
+const evil = boot({ vars: { '--ok': '#111111', '--bad': '1}' } });
 assert.ok(evil.includes('--ok:#111111;') && !evil.includes('--bad'), 'only the valid ones');
+
+// ── สีและธีม: the variables made from the colours ──
+assert.deepEqual(plain(S.themeVars(D.theme)), { vars: {}, shopVars: {}, font: '' }, 'today\'s theme adds nothing');
+assert.deepEqual(plain(S.themeVars({ ...D.theme, ...S.PRESETS.pink })), { vars: {}, shopVars: {}, font: '' }, 'the pink preset is today\'s theme');
+for (const [k, p] of Object.entries(S.PRESETS)) {
+  assert.deepEqual([...S.themeWarnings(p)], [], k + ' preset reads well');
+  const t = S.themeVars({ ...D.theme, ...p, radius: 6, font: 'Prompt' }, true), all = { ...t.vars, ...t.shopVars };
+  assert.ok(Object.keys(t.vars).length >= 15, k + ': colour variables');
+  const css = boot({ vars: t.vars, shopVars: t.shopVars, font: t.font });
+  for (const name of Object.keys(all)) assert.ok(css.includes(name + ':' + all[name] + ';'), k + ': ' + name + ' gets through the head script');
+}
+const mono = S.themeVars({ ...D.theme, primary: '#FFEEEE', text: '#FFFFFF', bg: '#FFFFFF' });
+assert.equal(mono.vars['--primary'], '#FFEEEE');
+assert.equal(S.themeWarnings({ ...D.theme, primary: '#FFEEEE', text: '#FFFFFF', bg: '#FFFFFF' }).length, 2, 'low contrast is warned about');
+assert.equal(S.themeVars({ ...D.theme, radius: 6 }).shopVars['--radius-md'], '6px');
+assert.deepEqual(plain(S.themeVars({ ...D.theme, radius: 6 }).vars), {}, 'only what changed');
+
+// ── No pink left hard-coded where the theme should reach (custom property definitions aside) ──
+for (const f of ['css/theme-pink.css', 'css/index.css', 'css/status.css', 'css/pos.css', 'css/admin.css', 'css/theme-xmas.css', 'admin-login.html']) {
+  // (fallbacks like var(--primary, #E4639B) and <meta name=theme-color>, which applyShop sets, aside)
+  const src = (await read(f)).replace(/--[a-z0-9-]+\s*:[^;]*;/gi, '').replace(/var\(--[a-z-]+,\s*#[0-9a-f]{6}\)/gi, '').replace(/<meta name="theme-color"[^>]*>/, '');
+  for (const pink of ['#E4639B', '#C94B82', '#FDE8F1', '#F27FB0', '#D9548E', 'rgba(228', 'rgba(201'])
+    assert.ok(!src.toUpperCase().includes(pink.toUpperCase()), f + ' has ' + pink + ' outside the theme variables');
+}
+const slip = statusJs.slice(statusJs.indexOf('function drawOrderSlip'), statusJs.indexOf('return c.toDataURL'));
+assert.ok(!/Kagayaku|#C94B82|#4A2E3D|#8A6577/.test(slip), 'the order summary picture uses the shop\'s name and colours');
+
+// ── Shop info goes on the page as text only ──
+const applyFn = api.slice(api.indexOf('function applyShop('), api.indexOf('// The cached settings right away'));
+assert.ok(applyFn.length > 500 && !/innerHTML|insertAdjacentHTML|outerHTML/.test(applyFn), 'applyShop writes text, not HTML');
+const settingsJs = await read('js/settings.js');
+assert.ok(!/innerHTML\s*=(?!\s*'')|insertAdjacentHTML|outerHTML/.test(settingsJs), 'the settings page writes text, not HTML');
+for (const p of ['index.html', 'status.html']) assert.ok(html[p].includes('data-shop-contacts hidden'), 'contact links start hidden on ' + p);
+for (const p of ['admin.html', 'pos.html', 'admin-login.html']) assert.ok(html[p].includes("manifest-src 'self' data:"), p + ': the home-screen app can be made on the page');
 
 // ── api.js ──
 const fn = (name, next) => api.slice(api.indexOf(name + ': async function'), api.indexOf(next + ': async function'));
@@ -135,10 +181,18 @@ for (const [name, sql] of [['migration', migration], ['schema.sql', schema]]) {
 
 // ── Every setting is applied somewhere (or waits for its stage) ──
 // APPLIED: field → [file, text that shows it is used]. PENDING: field → the stage that adds it.
-const APPLIED = {};
-const PENDING = {
-  info: 4, theme: 4, order: 5, status: 5, payment: 5, season: 6, faye: 6,
+const APPLIED = {
+  'info.name': ['js/api.js', "split(D.info.name).join(info.name)"], 'info.shortName': ['admin.html', 'data-shop-text="shortName"'],
+  'info.tagline': ['index.html', 'data-shop-text="tagline"'], 'info.logo': ['index.html', 'data-shop-img'],
+  'info.icon': ['js/api.js', "square(info.icon, 180)"], 'info.line': ['js/api.js', "['line', 'LINE']"],
+  'info.facebook': ['js/api.js', "['facebook', 'Facebook']"], 'info.instagram': ['js/api.js', "['instagram', 'Instagram']"],
+  'info.tiktok': ['js/api.js', "['tiktok', 'TikTok']"], 'info.phone': ['js/api.js', "'tel:' + info.phone"],
+  'info.address': ['js/status.js', 'shop.address'],
+  'theme.preset': ['js/settings.js', 'v.preset = k'], 'theme.primary': ['js/api.js', "'--primary': p"],
+  'theme.accent': ['js/api.js', "'--accent': t.accent"], 'theme.bg': ['js/api.js', "'--bg': t.bg"], 'theme.text': ['js/api.js', "'--text': t.text"],
+  'theme.radius': ['js/api.js', "'--radius-md': t.radius"], 'theme.font': ['js/api.js', "out.font = t.font"],
 };
+const PENDING = { order: 5, status: 5, payment: 5, season: 6, faye: 6 };
 const files = {};
 for (const sec of SECTIONS) for (const field of Object.keys(S.SPEC[sec])) {
   const key = sec + '.' + field, where = APPLIED[key];
@@ -148,4 +202,4 @@ for (const sec of SECTIONS) for (const field of Object.keys(S.SPEC[sec])) {
   } else assert.ok(PENDING[sec] || PENDING[key], `${key} must be applied somewhere`);
 }
 const pending = SECTIONS.flatMap((s) => Object.keys(S.SPEC[s]).map((f) => s + '.' + f)).filter((k) => !APPLIED[k]).length;
-console.log(`shop settings checks passed (${pending} settings wait for stages 4–6)`);
+console.log(`shop settings checks passed (${pending} settings wait for stages 5–6)`);
