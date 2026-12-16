@@ -191,8 +191,17 @@ const APPLIED = {
   'theme.preset': ['js/settings.js', 'v.preset = k'], 'theme.primary': ['js/api.js', "'--primary': p"],
   'theme.accent': ['js/api.js', "'--accent': t.accent"], 'theme.bg': ['js/api.js', "'--bg': t.bg"], 'theme.text': ['js/api.js', "'--text': t.text"],
   'theme.radius': ['js/api.js', "'--radius-md': t.radius"], 'theme.font': ['js/api.js', "out.font = t.font"],
+  'order.announceOn': ['js/api.js', 'o.announceOn && o.announce'], 'order.announce': ['index.html', 'data-shop-announce'],
+  'order.announceColor': ['js/api.js', 'bar.style.background = o.announceColor'], 'order.needPhone': ['js/index.js', '!phone&&shopOrder().needPhone'],
+  'order.cartNote': ['index.html', 'data-shop-text="order.cartNote"'], 'order.showYuan': ['js/index.js', 'shopOrder().showYuan&&'],
+  'order.soldOut': ['js/index.js', "shopOrder().soldOut==='hide'"],
+  'status.tabs': ['js/status.js', 'KagaShop.status.tabs'], 'status.slipUpload': ['js/status.js', 'KagaShop.status.slipUpload'],
+  'payment.bank': ['index.html', 'data-shop-pay="{bank}: {accountNo}"'], 'payment.accountName': ['status.html', 'data-shop-pay="ชื่อบัญชี {accountName}"'],
+  'payment.accountNo': ['status.html', 'data-shop-pay-copy="accountNo"'], 'payment.truemoney': ['status.html', 'data-shop-pay-copy="truemoney"'],
+  'payment.qr': ['index.html', 'src="img/pay-qr.png?v=2" data-shop-qr'], 'payment.howTo': ['index.html', 'data-shop-howto'],
+  'payment.depositWord': ['js/index.js', 'KagaShop.payment.depositWord'],
 };
-const PENDING = { order: 5, status: 5, payment: 5, season: 6, faye: 6 };
+const PENDING = { season: 6, faye: 6 };
 const files = {};
 for (const sec of SECTIONS) for (const field of Object.keys(S.SPEC[sec])) {
   const key = sec + '.' + field, where = APPLIED[key];
@@ -202,4 +211,26 @@ for (const sec of SECTIONS) for (const field of Object.keys(S.SPEC[sec])) {
   } else assert.ok(PENDING[sec] || PENDING[key], `${key} must be applied somewhere`);
 }
 const pending = SECTIONS.flatMap((s) => Object.keys(S.SPEC[s]).map((f) => s + '.' + f)).filter((k) => !APPLIED[k]).length;
-console.log(`shop settings checks passed (${pending} settings wait for stages 5–6)`);
+// การชำระเงิน: the accounts appear only as defaults (the page's markup that applyShop
+// overwrites, the POS and bill-message fallbacks), never as the only copy
+const [indexJs, posJs, adminJs] = await Promise.all([read('js/index.js'), read('js/pos.js'), read('js/admin.js')]);
+assert.ok(!/44664|2927553|ปิยธิดา/.test(statusJs), 'the order summary picture takes the accounts from the settings');
+assert.ok(posJs.includes('KagaShop.payment') && !posJs.includes('payInfo.innerHTML'), 'POS pay screen: accounts from the settings, as text');
+assert.ok(adminJs.includes("'{ช่องทางโอน}': payLines()") && adminJs.includes("'{ช่องทางโอน}\\n\\n' +"), 'bill message: {ช่องทางโอน}');
+assert.ok(adminJs.includes("var PAY_LINES_DEFAULT = '•TrueMoney : 080-292-7553\\n\\n•กสิกรไทย : 094-8-44664-2\\n\\n•ชื่อบัญชี : ปิยธิดา ก.';"), 'bill message unchanged by default');
+for (const t of D.payment.howTo.split('\n')) assert.ok(html['index.html'].includes('<p>' + t + '</p>'), 'payment text default = today: ' + t);
+assert.ok(html['index.html'].includes(`>TrueMoney: ${D.payment.truemoney}<`) && html['index.html'].includes(`>${D.payment.bank}: ${D.payment.accountNo}<`), 'accounts default = today');
+assert.ok(html['index.html'].includes(`src="${D.payment.qr}" data-shop-qr`) && html['status.html'].includes(`src="${D.payment.qr}" data-shop-qr`), 'QR default = today');
+assert.equal(D.payment.depositWord, 'มัดจำ');
+assert.equal((statusJs.match(/มัดจำ/g) || []).length, 1, 'the status page says มัดจำ only through depWord()');
+assert.ok(!/['>]มัดจำ['<]/.test(indexJs.replace("'มัดจำ'; }", '')), 'every มัดจำ on the order page goes through depWord()');
+// หน้าสั่งซื้อ: nothing shows until the shop turns it on; phone stays required by default (and on the server)
+assert.ok(html['index.html'].includes('data-shop-announce role="note" hidden') && html['index.html'].includes('data-shop-text="order.cartNote" hidden'));
+assert.equal(D.order.needPhone, true); assert.equal(D.order.soldOut, 'show'); assert.equal(D.order.showYuan, false);
+assert.ok(schema.includes("coalesce((select s.value #>> '{order,needPhone}' from public.app_settings s where s.key = 'shop') = 'false', false)"), 'submit_order: phone optional only when the shop says so');
+// หน้าสถานะลูกค้า: slips on by default; a hidden tab's items still show somewhere
+assert.equal(D.status.slipUpload, true);
+assert.ok(statusJs.includes('(joins[host] = joins[host] || []).push(t)'), 'hidden tabs join a shown one');
+assert.equal(c('status', { tabs: D.status.tabs.map((t) => ({ ...t, show: false })) }).error, 'tabs', 'at least one tab shown');
+assert.equal(c('status', { tabs: D.status.tabs.slice(1) }).error, 'tabs', 'every tab once');
+console.log(`shop settings checks passed (${pending} settings wait for stage 6)`);
