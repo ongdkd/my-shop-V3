@@ -16,7 +16,7 @@
     root.classList.add('xmas');
     applied = new Promise(function (resolve) {
       var css = document.createElement('link'); css.rel = 'stylesheet';
-      css.href = 'css/theme-xmas.css?v=xmas-6';
+      css.href = 'css/theme-xmas.css?v=20261216c';
       css.onload = css.onerror = resolve; document.head.appendChild(css);
       setTimeout(resolve, 2500);
     });
