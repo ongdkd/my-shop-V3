@@ -499,7 +499,7 @@
       },
       faye: {
         on: B(true), onIndex: B(false), onStatus: B(false), onAdmin: B(true), onPos: B(false),
-        name: T('Faye', 20), greeting: T('', 120), size: E('m', ['s', 'm', 'l']), corner: E('br', ['br', 'bl']),
+        name: T('Faye', 20, false, true), greeting: T('', 120), size: E('m', ['s', 'm', 'l']), corner: E('br', ['br', 'bl']),
         note: T('', 500, true)
       }
     };
@@ -570,7 +570,9 @@
           '--text': t.text, '--text-2': mix(t.text, t.bg, 0.35), '--text-3': mix(t.text, t.bg, 0.58),
           '--border': mix(p, t.bg, 0.84), '--border-strong': mix(p, t.bg, 0.72),
           '--shadow-sm': '0 4px 14px ' + a(p, 0.1), '--shadow-md': '0 12px 30px ' + a(p, 0.18),
-          '--pink-grad': 'linear-gradient(135deg, ' + mix(p, '#FFFFFF', 0.2) + ' 0%, ' + p + ' 55%, ' + mix(p, '#000000', 0.06) + ' 100%)'
+          '--pink-grad': 'linear-gradient(135deg, ' + mix(p, '#FFFFFF', 0.2) + ' 0%, ' + p + ' 55%, ' + mix(p, '#000000', 0.06) + ' 100%)',
+          // the Christmas decorations (css/theme-xmas.css): card tint, badge stripe, glow of the lights
+          '--xmas-card': mix(p, '#FFFFFF', 0.97), '--xmas-stripe': mix(p, '#FFFFFF', 0.2), '--xmas-glow': rgb(mix(p, '#FFFFFF', 0.4)).join(', ')
         };
       }
       if (t.radius !== d.radius) out.shopVars = { '--radius-sm': Math.round(t.radius * 2 / 3) + 'px', '--radius-md': t.radius + 'px', '--radius-lg': Math.round(t.radius * 13 / 9) + 'px' };
@@ -2739,6 +2741,43 @@
       } catch (e) { return e.__json || err(e.message || e); }
     },
 
+    // ตั้งค่าร้าน → ระบบอัตโนมัติ: switches and last runs from app_settings, and from the
+    // shop-status Edge Function whether each one's secrets are set (yes / no only).
+    // secrets: null = shop-status isn't deployed yet (the card says so).
+    adminAutomation: async function () {
+      try {
+        requireSb(); await requireAdmin();
+        var keys = ['slip_verify', 'sheets', 'sheets_last', 'iship'];
+        var res = await Promise.all([
+          sb.functions.invoke('shop-status', { body: {} }).catch(function (e) { return { error: e }; }),
+          sb.from('app_settings').select('key, value').in('key', keys)
+        ]);
+        if (res[1].error) return err(res[1].error.message);
+        var v = {};
+        (res[1].data || []).forEach(function (r) { v[r.key] = r.value || {}; });
+        var st = !res[0].error && res[0].data && res[0].data.ok ? res[0].data : null;
+        var last = v.sheets_last || {}, sender = v.iship || {};
+        return ok({
+          secrets: st && { slip: !!st.slip, sheets: !!st.sheets, iship: !!st.iship, ishipHook: !!st.ishipHook, gemini: !!st.gemini },
+          slipOn: !!(v.slip_verify && v.slip_verify.on),
+          sheet: !!(v.sheets && v.sheets.url),
+          sheetsLast: last.at ? { at: String(last.at), auto: last.by === 'auto', error: last.error ? String(last.error).slice(0, 200) : '' } : null,
+          ishipSender: Object.keys(sender).length > 0
+        });
+      } catch (e) { return e.__json || err(e.message || e); }
+    },
+    // The slip check switch (app_settings 'slip_verify'.on, read by the slip RPCs); other fields kept
+    adminSetSlipVerify: async function (on) {
+      try {
+        requireSb(); await requireAdmin();
+        var r = await sb.from('app_settings').select('value').eq('key', 'slip_verify').maybeSingle();
+        if (r.error) return err(r.error.message);
+        var value = Object.assign({}, (r.data && r.data.value) || {}, { on: !!on });
+        var w = await sb.from('app_settings').upsert({ key: 'slip_verify', value: value, updated_at: new Date().toISOString() });
+        if (w.error) return err(w.error.message);
+        return ok({ on: value.on });
+      } catch (e) { return e.__json || err(e.message || e); }
+    },
     adminFayeAsk: async function (text, ctx) {
       try {
         requireSb(); await requireAdmin();
