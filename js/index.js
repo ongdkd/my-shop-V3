@@ -914,17 +914,34 @@ function addSearchListeners(){
   if(btn) btn.onclick=function(e){e.preventDefault();inp.value='';inp.focus();filterProducts();};
 }
 
+// index.html?list=<id> (from the status page's menu) opens that round straight away
+function openWantedList(lists){
+  var want=new URLSearchParams(location.search).get('list');
+  if(!want) return;
+  try{history.replaceState(null,'',location.pathname);}catch(e){}
+  for(var w=0;w<lists.length;w++) if(lists[w].sheetId===want&&lists[w].status==='Open'){setTimeout(function(){selectOrderList(want);},0);break;}
+}
+
 function filterHubCards(t){
   t=(t||'').toLowerCase();
   var cards=document.querySelectorAll('#hubGrid .hub-card');
   for(var i=0;i<cards.length;i++){var n=cards[i].querySelector('.hub-card-name');cards[i].style.display=(n&&n.textContent.toLowerCase().indexOf(t)!==-1)?'':'none';}
 }
 
+// The rounds from the last visit show at once (kaga-hub), then the fresh list replaces
+// them a moment later; only when something changed is the grid redrawn.
+var HUB_CACHE='kaga-hub';
 function loadHubPage(){
-  google.script.run.withSuccessHandler(renderHubCards).withFailureHandler(function(){document.getElementById('hubSubtitle').textContent='เกิดข้อผิดพลาดในการโหลดค่ะ';}).getOrderLists();
+  var cached=null;
+  try{cached=localStorage.getItem(HUB_CACHE);var c=JSON.parse(cached||'null');if(Array.isArray(c)&&c.length)renderHubCards(c,true);else cached=null;}catch(e){cached=null;}
+  google.script.run.withSuccessHandler(function(lists){
+    var fresh=JSON.stringify(lists||[]);
+    try{localStorage.setItem(HUB_CACHE,fresh);}catch(e){}
+    if(fresh!==cached) renderHubCards(lists); else hubOrderLists=lists, openWantedList(lists);
+  }).withFailureHandler(function(){document.getElementById('hubSubtitle').textContent='เกิดข้อผิดพลาดในการโหลดค่ะ';}).getOrderLists();
 }
 
-function renderHubCards(lists){
+function renderHubCards(lists,fromCache){
   hubOrderLists=lists;
   var grid=document.getElementById('hubGrid'),sub=document.getElementById('hubSubtitle');
   var open=0; for(var i=0;i<lists.length;i++) if(lists[i].status==='Open') open++;
@@ -940,18 +957,14 @@ function renderHubCards(lists){
     // by keyboard while keeping the existing card markup/design
     var a11y=isOpen?' role="button" tabindex="0" aria-label="เลือกรายการ '+escapeHtml(item.name)+'"':' aria-disabled="true"';
     html+='<div class="hub-card'+(isOpen?'':' closed')+'" data-shid="'+escapeHtml(item.sheetId)+'"'+a11y+'>';
-    html+='<div class="hub-card-img-wrap"><img src="'+escapeHtml(thumbImg(item.image, 600))+'" class="hub-card-img" loading="lazy" data-fb="1" alt=""></div>';
+    // The first row is the page's main picture: fetch it at once; the rest when scrolled to
+    html+='<div class="hub-card-img-wrap"><img src="'+escapeHtml(thumbImg(item.image, 600))+'" class="hub-card-img" '+(j<4?'fetchpriority="'+(j<2?'high':'auto')+'"':'loading="lazy"')+' decoding="async" data-fb="1" alt=""></div>';
     html+='<div class="hub-card-body"><div class="hub-card-name">'+escapeHtml(item.name)+'</div>';
     html+='<div class="hub-card-desc">'+escapeHtml(item.description||(isOpen?'คลิกเพื่อสั่งซื้อ':'ปิดรับออเดอร์แล้วค่ะ'))+'</div>';
     html+='<div class="hub-card-footer">'+badge+arrow+'</div></div></div>';
   }
   grid.innerHTML=html;
-  // index.html?list=<id> (from the status page's menu) opens that round straight away
-  var want=new URLSearchParams(location.search).get('list');
-  if(want){
-    try{history.replaceState(null,'',location.pathname);}catch(e){}
-    for(var w=0;w<lists.length;w++) if(lists[w].sheetId===want&&lists[w].status==='Open'){setTimeout(function(){selectOrderList(want);},0);break;}
-  }
+  if(!fromCache) openWantedList(lists); // only the fresh list may open a round (it may have closed since)
   // A closed round says so (and where to check orders) instead of doing nothing
   function closedNote(){showMessage('รอบนี้ปิดรับออเดอร์แล้วค่ะ — ดูสถานะคำสั่งซื้อได้ที่ "เช็คสถานะ / แจ้งโอน"','error');}
   grid.onclick=function(e){var c=e.target.closest('.hub-card');if(!c)return;if(c.classList.contains('closed'))closedNote();else selectOrderList(c.getAttribute('data-shid'));};
