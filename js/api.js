@@ -46,7 +46,7 @@
     setTimeout(check, 1500);
   })();
 
-  var PLACEHOLDER_IMG = 'https://www.svgrepo.com/show/508699/landscape-placeholder.svg';
+  var PLACEHOLDER_IMG = 'img/no-photo.svg';
 
   // A smaller copy of a Cloudinary photo for lists and cards: uploads are
   // phone photos (4000px, ~3 MB), which made pages with many of them crawl.
@@ -567,7 +567,7 @@
           '--primary-hi': mix(p, '#FFFFFF', 0.2), '--primary-lo': mix(p, '#000000', 0.06),
           '--primary-rgb': rgb(p).join(', '), '--primary-dark-rgb': rgb(dark).join(', '),
           '--accent': t.accent, '--bg': t.bg, '--surface-2': mix(t.bg, '#FFFFFF', 0.5),
-          '--text': t.text, '--text-2': mix(t.text, t.bg, 0.35), '--text-3': mix(t.text, t.bg, 0.58),
+          '--text': t.text, '--text-2': mix(t.text, t.bg, 0.35), '--text-3': mix(t.text, t.bg, 0.46),
           '--border': mix(p, t.bg, 0.84), '--border-strong': mix(p, t.bg, 0.72),
           '--shadow-sm': '0 4px 14px ' + a(p, 0.1), '--shadow-md': '0 12px 30px ' + a(p, 0.18),
           '--pink-grad': 'linear-gradient(135deg, ' + mix(p, '#FFFFFF', 0.2) + ' 0%, ' + p + ' 55%, ' + mix(p, '#000000', 0.06) + ' 100%)',

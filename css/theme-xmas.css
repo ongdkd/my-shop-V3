@@ -31,21 +31,24 @@
     repeating-linear-gradient(-45deg, var(--primary) 0 7px, #FFFFFF 7px 14px) border-box;
 }
 
-/* Snow falling inside the banners: two tiles of flakes drifting down at different speeds */
-.xmas .hub-topbar, .xmas .st-head { position: relative; }
+/* Snow falling inside the banners: a taller layer of flakes slid down with transform (done
+   by the graphics card; moving the background itself redrew the banner, and its blur, on
+   every frame). overflow: clip keeps the flakes inside the rounded banner. */
+.xmas .hub-topbar, .xmas .st-head { position: relative; overflow: clip; }
 .xmas .hub-topbar > *, .xmas .st-head > * { position: relative; z-index: 1; }
 .xmas .hub-topbar::before, .xmas .st-head::before {
   content: '';
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
+  inset: -240px 0 0;
   pointer-events: none;
+  will-change: transform;
   background-image:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='%23F6AECD'%3E%3Ccircle cx='14' cy='18' r='2.5'/%3E%3Ccircle cx='70' cy='44' r='2'/%3E%3Ccircle cx='104' cy='90' r='2.5'/%3E%3Ccircle cx='38' cy='100' r='1.8'/%3E%3C/g%3E%3Cg stroke='%23F09BC0' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M92 14v12M86 17l12 6M86 23l12-6'/%3E%3Cpath d='M30 58v10M25.5 60.5l9 5M25.5 65.5l9-5'/%3E%3C/g%3E%3C/svg%3E"),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cg fill='%23fff' stroke='%23F4BCD4' stroke-width='1'%3E%3Ccircle cx='20' cy='12' r='3'/%3E%3Ccircle cx='60' cy='38' r='2.4'/%3E%3Ccircle cx='34' cy='66' r='2.8'/%3E%3C/g%3E%3C/svg%3E");
   background-size: 120px 120px, 80px 80px;
-  animation: xmasSnow 14s linear infinite;
+  animation: xmasBannerSnow 28s linear infinite;
 }
+@keyframes xmasBannerSnow { to { transform: translateY(240px); } } /* 240 = both tiles repeat */
 @keyframes xmasSnow {
   from { background-position: 0 0, 40px 0; }
   to { background-position: 0 120px, 40px 160px; }
@@ -81,15 +84,13 @@
   height: 22px;
   pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='22'%3E%3Cpath d='M0 3Q15 9 30 3T60 3T90 3T120 3T150 3' fill='none' stroke='%23B48A9C' stroke-width='1.2'/%3E%3Cg stroke='%23fff' stroke-width='0.8'%3E%3Crect x='13' y='6' width='4' height='3' rx='1' fill='%23B48A9C'/%3E%3Cellipse cx='15' cy='13' rx='3.6' ry='5' fill='%23FF7EB6'/%3E%3Crect x='43' y='6' width='4' height='3' rx='1' fill='%23B48A9C'/%3E%3Cellipse cx='45' cy='13' rx='3.6' ry='5' fill='%23FFC94D'/%3E%3Crect x='73' y='6' width='4' height='3' rx='1' fill='%23B48A9C'/%3E%3Cellipse cx='75' cy='13' rx='3.6' ry='5' fill='%23E8475F'/%3E%3Crect x='103' y='6' width='4' height='3' rx='1' fill='%23B48A9C'/%3E%3Cellipse cx='105' cy='13' rx='3.6' ry='5' fill='%236FD3B0'/%3E%3Crect x='133' y='6' width='4' height='3' rx='1' fill='%23B48A9C'/%3E%3Cellipse cx='135' cy='13' rx='3.6' ry='5' fill='%23B79CFF'/%3E%3C/g%3E%3C/svg%3E") repeat-x 0 0 / 150px 22px;
-  filter: drop-shadow(0 0 3px rgba(var(--xmas-glow, 255, 150, 200), 0.55));
+  filter: drop-shadow(0 0 4px rgba(var(--xmas-glow, 255, 150, 200), 0.7));
   animation: xmasTwinkle 2.4s ease-in-out infinite alternate;
+  will-change: opacity;
 }
 .xmas .topbar { position: relative; padding-top: 24px; }
 .xmas .topbar::after { left: 24px; right: 24px; top: 1px; height: 20px; }
-@keyframes xmasTwinkle {
-  from { filter: drop-shadow(0 0 2px rgba(var(--xmas-glow, 255, 150, 200), 0.35)) brightness(0.92); }
-  to { filter: drop-shadow(0 0 5px rgba(255, 190, 120, 0.85)) brightness(1.15); }
-}
+@keyframes xmasTwinkle { from { opacity: 0.6; } to { opacity: 1; } }
 
 /* "Merry Christmas" tag next to the shop name and the status page title */
 .xmas .hub-title::after, .xmas .st-title::after {
