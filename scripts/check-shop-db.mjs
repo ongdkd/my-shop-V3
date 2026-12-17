@@ -90,4 +90,19 @@ assert.equal((await buy('')).status, 'Success', 'no phone when the shop turns it
 assert.equal((await buy('12345')).message, 'Invalid phone number', 'a typed phone must still be valid');
 await q(`update public.app_settings set value = value - 'order' where key = 'shop'`);
 assert.equal((await buy('')).message, 'Invalid phone number', 'back on with the default');
+
+// New orders need an X / Instagram username. Same as above: the function as it was, then the
+// migration (twice) must give exactly the schema.sql function
+const nmig = fs.readFileSync(new URL('../supabase/migrations/2026-12-18-customer-name-rule.sql', import.meta.url), 'utf8');
+const NNEW = nmig.match(/v_new text := \$q\$(.*)\$q\$;/)[1], NOLD = nmig.match(/v_old text := \$q\$(.*)\$q\$;/)[1];
+assert.ok(patched.includes(NNEW), 'schema.sql has the same name check as the migration');
+await db.exec(patched.replace(NNEW, () => NOLD));
+await db.exec(nmig); await db.exec(nmig);
+const [{ d: named }] = await q(`select pg_get_functiondef('public.submit_order(uuid,text,text,jsonb,uuid)'::regprocedure) as d`);
+assert.equal(named, patched, 'the name migration gives exactly the schema.sql function');
+const order = async (name) => (await q(`select public.submit_order($1, $2, '0812345678', $3::jsonb, gen_random_uuid()) as r`,
+  [PL, name, JSON.stringify([{ id: 'A', quantity: 1, isDeposit: false }])]))[0].r;
+for (const ok of ['@kagayaku', '@Kaga_Yaku.99', '@a', '  @trim_me  ', '@' + 'x'.repeat(30)]) assert.equal((await order(ok)).status, 'Success', ok);
+for (const bad of ['@XXX XXX', 'kagayaku', '@', '@กาญจนา', '@kaga😀', '@@kaga', '@kaga-yaku', '@' + 'x'.repeat(31), ''])
+  assert.equal((await order(bad)).message, 'Invalid customer name', JSON.stringify(bad));
 console.log('shop settings db checks passed');
