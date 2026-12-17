@@ -3,7 +3,9 @@
    own panels); this page scrolls as a normal page, so undo that here. */
 html, body { height: auto; min-height: 100%; overflow: visible; }
 .st-page { max-width: 720px; margin: 0 auto; padding: 20px 16px 48px; background: var(--surface); min-height: 100vh; min-height: 100dvh; }
-.st-topbar { display: flex; align-items: center; margin-bottom: 10px; }
+/* The menu button sits in the card's title row, like the order page's header */
+.st-head .menu-btn { flex: none; }
+.st-head .st-title { font-size: clamp(1.15rem, 5.2vw, 1.5rem); min-width: 0; }
 .st-title { font-size: 1.5rem; font-weight: 700; line-height: 1.25; }
 .st-sub { font-size: 0.85rem; color: var(--text-2); margin: 4px 0 16px; }
 
