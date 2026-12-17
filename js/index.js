@@ -941,6 +941,27 @@ function loadHubPage(){
   }).withFailureHandler(function(){document.getElementById('hubSubtitle').textContent='เกิดข้อผิดพลาดในการโหลดค่ะ';}).getOrderLists();
 }
 
+// An open round's optional closing date for its card, in Thailand time: "ปิดรับ 24 ธ.ค. 17:00",
+// plus how long is left in its last 3 days. Display only: rounds are still closed by hand.
+// Returns { when, left } (left '' = no countdown) or null when there is no date.
+function closesText(iso,now){
+  var t=Date.parse(iso||'');if(isNaN(t))return null;
+  var B={timeZone:'Asia/Bangkok'},d=new Date(t);
+  var when='ปิดรับ '+d.toLocaleDateString('th-TH',Object.assign({day:'numeric',month:'short'},B))+' '+d.toLocaleTimeString('th-TH',Object.assign({hour:'2-digit',minute:'2-digit'},B));
+  var ms=t-(now||Date.now()),left='';
+  var day=function(x){return new Date(x+7*3600000).toISOString().slice(0,10);}; // the date in Thailand
+  if(ms>0&&ms<=3*86400000){
+    if(day(t)===day(t-ms)) left=ms<3600000?'อีก '+Math.max(1,Math.round(ms/60000))+' นาที':'ปิดวันนี้';
+    else left='เหลือ '+Math.max(1,Math.round((Date.parse(day(t))-Date.parse(day(t-ms)))/86400000))+' วัน';
+  }
+  return {when:when,left:left};
+}
+function closesHtml(item,isOpen){
+  var c=isOpen?closesText(item.closesAt):null;
+  if(!c)return '';
+  return '<div class="hub-card-closes">&#x1F552; '+escapeHtml(c.when)+(c.left?' <span class="hub-card-left">'+escapeHtml(c.left)+'</span>':'')+'</div>';
+}
+
 function renderHubCards(lists,fromCache){
   hubOrderLists=lists;
   var grid=document.getElementById('hubGrid'),sub=document.getElementById('hubSubtitle');
@@ -959,7 +980,7 @@ function renderHubCards(lists,fromCache){
     html+='<div class="hub-card'+(isOpen?'':' closed')+'" data-shid="'+escapeHtml(item.sheetId)+'"'+a11y+'>';
     // The first row is the page's main picture: fetch it at once; the rest when scrolled to
     html+='<div class="hub-card-img-wrap"><img src="'+escapeHtml(thumbImg(item.image, 600))+'" class="hub-card-img" '+(j<4?'fetchpriority="'+(j<2?'high':'auto')+'"':'loading="lazy"')+' decoding="async" data-fb="1" alt=""></div>';
-    html+='<div class="hub-card-body"><div class="hub-card-name">'+escapeHtml(item.name)+'</div>';
+    html+='<div class="hub-card-body"><div class="hub-card-name">'+escapeHtml(item.name)+'</div>'+closesHtml(item,isOpen);
     html+='<div class="hub-card-desc">'+escapeHtml(item.description||(isOpen?'คลิกเพื่อสั่งซื้อ':'ปิดรับออเดอร์แล้วค่ะ'))+'</div>';
     html+='<div class="hub-card-footer">'+badge+arrow+'</div></div></div>';
   }
@@ -1120,6 +1141,9 @@ loadTagTerms();
 document.getElementById('hubSearch').oninput = function(){filterHubCards(this.value);};
 document.getElementById('hubSearchClear').onclick = function(){document.getElementById('hubSearch').value='';filterHubCards('');};
 document.getElementById('customerName').onkeydown = function(e){if(e.key==='Enter')e.preventDefault();};
+// The status page fills in the name from here (localStorage _custName): keep it as soon as it's
+// a valid @name, so "เช็คสถานะ" works before a round has been opened
+document.getElementById('customerName').addEventListener('input',function(){var n=this.value.trim();if(n&&!customerNameError(n))try{localStorage.setItem('_custName',n);}catch(e){}});
 document.getElementById('customerPhone').onkeydown = function(e){if(e.key==='Enter')e.preventDefault();};
 window.addEventListener('beforeunload',function(e){if(currentOrder&&!isSubmitted){e.preventDefault();e.returnValue='';}});
 

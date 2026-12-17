@@ -168,3 +168,6 @@ th { background: var(--primary); }
 .hub-optional { font-weight: 400; color: var(--text-3); }
 .yuan-price { display: block; margin-top: 2px; font-size: 0.78rem; color: var(--text-3); font-weight: 500; }
 .st-slip-chat { margin-top: 8px; font-size: 0.8rem; color: var(--text-2); }
+/* Order page: an open round's optional closing date on its card (js/index.js closesHtml) */
+.hub-card-closes{font-size:0.72rem;line-height:1.4;color:var(--text-2);margin:-2px 0 6px;}
+.hub-card-left{display:inline-block;margin-left:2px;padding:0 7px;border-radius:999px;background:var(--primary-light);color:var(--primary-dark);font-weight:600;white-space:nowrap;}

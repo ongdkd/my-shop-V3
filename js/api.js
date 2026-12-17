@@ -1260,7 +1260,8 @@
           image: ownCover(row) || covers[row.id] || PLACEHOLDER_IMG, // the round's own cover first, else its first product's photo
           sheetId: row.id,
           giftRules: giftRulesOf(row),
-          giftMode: row.gift_mode === 'best' ? 'best' : 'all'
+          giftMode: row.gift_mode === 'best' ? 'best' : 'all',
+          closesAt: row.closes_at || '' // optional closing date for the card ('' = none)
         });
       }
       return out;
@@ -1366,7 +1367,9 @@
             display: String(row.display || '').trim(),
             giftRules: giftRulesOf(row),
             giftMode: row.gift_mode === 'best' ? 'best' : 'all',
-            giftsReady: Object.prototype.hasOwnProperty.call(row, 'gift_rules') // schema.sql has been run
+            giftsReady: Object.prototype.hasOwnProperty.call(row, 'gift_rules'), // schema.sql has been run
+            closesAt: row.closes_at || '', // optional closing date shown on the card (ISO, '' = none)
+            closesReady: Object.prototype.hasOwnProperty.call(row, 'closes_at') // 2026-12-18-round-close-date.sql has been run
           };
         });
         return ok({ rows: rows });
@@ -1514,6 +1517,7 @@
         var row = Object.assign({}, src.data);
         delete row.id; delete row.seq; delete row.created_at;
         row.name = newName; row.status = 'Open'; row.display = 'Show';
+        delete row.closes_at; // a new round gets its own closing date
         var made = await sb.from('order_lists').insert(row).select('id').single();
         if (made.error) return err(made.error.message);
         var newId = made.data.id;
@@ -1569,12 +1573,17 @@
       } catch (e) { return e.__json || err(e.message || e); }
     },
 
-    adminUpdateOrderListRow: async function (rowIndex, desc, image, name) {
+    // closesAt: undefined = leave the closing date as it is, '' = remove it, else an ISO time
+    adminUpdateOrderListRow: async function (rowIndex, desc, image, name, closesAt) {
       try {
         requireSb(); await requireAdmin();
         var id = listIdFromRow(rowIndex);
         if (!id) return err('ไม่พบรายการ');
         var changes = { description: String(desc || ''), image: String(image || '') };
+        if (closesAt !== undefined) {
+          if (closesAt && isNaN(Date.parse(closesAt))) return err('วันปิดรับไม่ถูกต้อง');
+          changes.closes_at = closesAt ? new Date(closesAt).toISOString() : null;
+        }
         // Only web-created lists can be renamed here. Imported list names stay
         // tied to their source spreadsheet title.
         if (name !== null && name !== undefined) {
@@ -1593,7 +1602,10 @@
         var r = await sb.from('order_lists')
           .update(changes)
           .eq('id', id);
-        if (r.error) return err(r.error.message);
+        if (r.error) {
+          if (/closes_at/.test(String(r.error.message || ''))) return err('กรุณารัน supabase/migrations/2026-12-18-round-close-date.sql ใน SQL Editor ก่อนตั้งวันปิดรับ');
+          return err(r.error.message);
+        }
         return ok({});
       } catch (e) { return e.__json || err(e.message || e); }
     },
