@@ -341,7 +341,7 @@ begin
   if jsonb_array_length(p_items) > 100 then
     return jsonb_build_object('status', 'Error', 'message', 'Too many order items');
   end if;
-  if length(btrim(coalesce(p_customer, ''))) < 1 or length(btrim(p_customer)) > 100 then
+  if btrim(coalesce(p_customer, '')) !~ '^@[A-Za-z0-9_.]{1,30}$' then
     return jsonb_build_object('status', 'Error', 'message', 'Invalid customer name');
   end if;
   v_phone := regexp_replace(coalesce(p_phone, ''), '[-[:space:]]', '', 'g');
@@ -2682,7 +2682,7 @@ begin
   if jsonb_array_length(p_items) > 100 then
     return jsonb_build_object('status', 'Error', 'message', 'Too many order items');
   end if;
-  if length(btrim(coalesce(p_customer, ''))) < 1 or length(btrim(p_customer)) > 100 then
+  if btrim(coalesce(p_customer, '')) !~ '^@[A-Za-z0-9_.]{1,30}$' then
     return jsonb_build_object('status', 'Error', 'message', 'Invalid customer name');
   end if;
   v_phone := regexp_replace(coalesce(p_phone, ''), '[-[:space:]]', '', 'g');

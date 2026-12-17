@@ -411,16 +411,25 @@ function clearCart() {
 
 // The form explicitly asks customers to prefix their name with @ —
 // enforce it so the instruction and the rule match.
+// The customer's X or Instagram username: @ then 1-30 English letters, numbers, _ or .
+// (submit_order checks the same rule; supabase/migrations/2026-12-18-customer-name-rule.sql)
+var CUSTOMER_NAME_RE=/^@[A-Za-z0-9_.]{1,30}$/;
+// Spaces at the ends dropped and a missing @ added: "kaga " -> "@kaga"
+function normalizeCustomerName(v){v=String(v||'').trim();return v&&v.charAt(0)!=='@'?'@'+v:v;}
 function customerNameError(name){
   if(!name) return 'กรุณากรอกชื่อลูกค้าก่อนนะคะ';
-  if(name.charAt(0)!=='@') return 'กรุณาใส่ @ นำหน้าชื่อ เช่น @yourname นะคะ';
+  if(CUSTOMER_NAME_RE.test(name)) return null;
   if(name.length<2) return 'กรุณากรอกชื่อหลังเครื่องหมาย @ ด้วยนะคะ';
-  return null;
+  if(/\s/.test(name)) return 'ชื่อ @ ต้องไม่มีเว้นวรรคค่ะ ใช้ชื่อผู้ใช้ X หรือ IG เช่น @xxx_xxx';
+  if(/^@[A-Za-z0-9_.]+$/.test(name)) return 'ชื่อ @ ยาวได้ไม่เกิน 30 ตัวอักษรค่ะ';
+  return 'ใช้ชื่อผู้ใช้ X หรือ IG (ภาษาอังกฤษ ตัวเลข _ .) นะคะ';
 }
+// Reads the name box, tidied (and writes the tidy version back)
+function readCustomerName(){var el=document.getElementById('customerName'),v=normalizeCustomerName(el.value);if(el.value!==v)el.value=v;return v;}
 
 function checkoutFromCart() {
   if(!cart.length){showMessage('ตะกร้าว่างเปล่าค่ะ','error');return;}
-  var name=(document.getElementById('customerName').value||'').trim();
+  var name=readCustomerName();
   var nameErr=customerNameError(name);
   if(nameErr){closeCart();setTimeout(function(){showMessage(nameErr,'error');highlightInputError('customerName');},350);return;}
   var phone=(document.getElementById('customerPhone').value||'').trim();
@@ -1000,7 +1009,7 @@ function renderHubCards(lists,fromCache){
 
 function selectOrderList(sheetId){
   if(!sheetId) return;
-  var name=(document.getElementById('customerName').value||'').trim();
+  var name=readCustomerName();
   var nameErr=customerNameError(name);
   var phone=(document.getElementById('customerPhone').value||'').trim();
   if(!name&&!phone&&shopOrder().needPhone){showMessage('กรุณากรอกชื่อลูกค้าและเบอร์โทรก่อนนะคะ','error');highlightInputError('customerPhone');highlightInputError('customerName');return;}
@@ -1143,7 +1152,19 @@ document.getElementById('hubSearchClear').onclick = function(){document.getEleme
 document.getElementById('customerName').onkeydown = function(e){if(e.key==='Enter')e.preventDefault();};
 // The status page fills in the name from here (localStorage _custName): keep it as soon as it's
 // a valid @name, so "เช็คสถานะ" works before a round has been opened
-document.getElementById('customerName').addEventListener('input',function(){var n=this.value.trim();if(n&&!customerNameError(n))try{localStorage.setItem('_custName',n);}catch(e){}});
+// ...and say what's wrong under the box while typing (a missing @ is added on leaving the box)
+var NAME_HINT=document.getElementById('customerNameHint'),NAME_HINT_TEXT=NAME_HINT?NAME_HINT.textContent:'';
+function showNameHint(){
+  var n=normalizeCustomerName(document.getElementById('customerName').value),e=n.length>1?customerNameError(n):null;
+  if(!NAME_HINT)return;
+  NAME_HINT.textContent=e||NAME_HINT_TEXT;NAME_HINT.classList.toggle('is-error',!!e);
+}
+document.getElementById('customerName').addEventListener('input',function(){
+  var n=normalizeCustomerName(this.value);
+  if(n&&!customerNameError(n))try{localStorage.setItem('_custName',n);}catch(e){}
+  showNameHint();
+});
+document.getElementById('customerName').addEventListener('blur',function(){if(this.value)readCustomerName();showNameHint();});
 document.getElementById('customerPhone').onkeydown = function(e){if(e.key==='Enter')e.preventDefault();};
 window.addEventListener('beforeunload',function(e){if(currentOrder&&!isSubmitted){e.preventDefault();e.returnValue='';}});
 
