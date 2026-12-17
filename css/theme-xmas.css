@@ -70,6 +70,11 @@
 @media (prefers-reduced-motion: reduce) {
   .xmas .topbar, .xmas .sidebar-logo { animation: none; }
 }
+/* Phones: the admin header's snow stays still. Moving a background redraws the header on
+   every frame, which made long lists (คลังสินค้า) scroll less smoothly */
+@media (max-width: 850px) {
+  .xmas .topbar, .xmas .sidebar-logo { animation: none; }
+}
 
 /* ── More Christmas ── */
 

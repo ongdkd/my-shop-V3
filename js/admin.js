@@ -941,6 +941,18 @@ el('fayeHome').addEventListener('click', function() {
 document.addEventListener('pointerdown', function(e) { if (fayeHelp.open && !fayeBox.contains(e.target)) fayeHelp.open = false; });
 if (fayeStore('fayeMini') === '1') fayeBox.classList.add('mini');
 fayePlace();
+// Phones: while the page scrolls Faye slides mostly off the edge (and lets taps through), so
+// she never sits on the card you're about to tap; she comes back once scrolling stops
+(function() {
+  var box = el('content'), mq = window.matchMedia('(max-width: 850px)'), timer = null;
+  if (!box) return;
+  box.addEventListener('scroll', function() {
+    if (!mq.matches || fayeHelp.open || fayeBox.classList.contains('held')) return;
+    fayeBox.classList.add('tucked');
+    clearTimeout(timer);
+    timer = setTimeout(function() { fayeBox.classList.remove('tucked'); }, 1200);
+  }, { passive: true });
+})();
 
 // Escape closes the active admin controls, then Faye's help.
 document.addEventListener('keydown', function(e) {
@@ -1047,6 +1059,7 @@ function setLoading() {
   el('content').appendChild(d);
 }
 function setTopbar(title, sub, actionsHtml) {
+  var tb = el('topbar'); if (tb) tb.classList.remove('topbar-compact'); // the stock page adds it back
   el('topbarTitle').textContent = title;
   el('topbarSub').textContent = sub || '';
   el('topbarActions').innerHTML = actionsHtml || '';
@@ -8388,23 +8401,39 @@ function renderStockPanel() {
 function renderStockTopbar() {
   setTopbar('คลังสินค้า', 'เลือกรายการปลายทาง แล้วเลือกสินค้าที่จะนำเข้า');
   el('topbarActions').innerHTML = '';
-  // เพิ่ม · เพิ่มหลาย · รีเฟรช · ล้างรูป ······ เลือกทั้งหมด · นำเข้า · เลือกลบ
+  // เพิ่ม · เพิ่มหลาย · รีเฟรช · ล้างรูป ······ เลือกทั้งหมด  (นำเข้า / ลบ: the selection bar
+  // above the list). Phones: one compact row with เพิ่ม · เลือกทั้งหมด · ⋯ (the others, labelled)
+  el('topbar').classList.add('topbar-compact');
   var bar = el('topbarActions');
   bar.appendChild(tbBtn('btn btn-primary btn-sm', '&#x2B;', 'เพิ่มสินค้า', 4, openCreateStockModal));
-  bar.appendChild(tbBtn('btn btn-ghost btn-sm', '&#x1F4CB;', 'เพิ่มหลาย', 1, openBulkStockModal));
-  var refBtn = makeBtn('btn btn-ghost btn-sm tb-btn tb-icon', '&#x21BB;', function() { loadStock(renderStockContent); });
+  var bulk = tbBtn('btn btn-ghost btn-sm tb-desk', '&#x1F4CB;', 'เพิ่มหลาย', 1, openBulkStockModal);
+  bar.appendChild(bulk);
+  var refBtn = makeBtn('btn btn-ghost btn-sm tb-btn tb-icon tb-desk', '&#x21BB;', function() { loadStock(renderStockContent); });
   refBtn.type = 'button'; refBtn.title = 'รีเฟรช'; refBtn.setAttribute('aria-label', 'รีเฟรช');
   bar.appendChild(refBtn);
-  var sweep = makeBtn('btn btn-ghost btn-sm tb-btn tb-icon', '&#x1F9F9;', openPhotoSweep);
+  var sweep = makeBtn('btn btn-ghost btn-sm tb-btn tb-icon tb-desk', '&#x1F9F9;', openPhotoSweep);
   sweep.type = 'button'; sweep.title = 'ล้างรูปบน Cloudinary ที่ไม่ได้ใช้แล้ว'; sweep.setAttribute('aria-label', sweep.title);
   bar.appendChild(sweep);
   bar.appendChild(div('tb-spacer'));
   var all = tbBtn('btn btn-ghost btn-sm', '&#x2611;', 'เลือกทั้งหมด', 3, whSelectAllImport);
   all.id = 'whImpAllBtn'; bar.appendChild(all);
-  var go = tbBtn('btn btn-primary btn-sm', '&#x1F4E5;', 'นำเข้า', 5, function() { pushSelectedToShop(_whTarget); });
-  go.id = 'stockPushBtn'; go.disabled = true; bar.appendChild(go);
-  var del = tbBtn('btn btn-ghost btn-sm wh-del-btn', '&#x1F5D1;', 'ลบ', 2, whDeleteSelected);
-  del.id = 'whDelSelBtn'; del.disabled = true; bar.appendChild(del);
+  var more = makeBtn('btn btn-ghost btn-sm tb-btn tb-icon tb-more', '&#x22EF;', openStockMoreMenu);
+  more.type = 'button'; more.title = 'เพิ่มเติม'; more.setAttribute('aria-label', 'เพิ่มเติม: เพิ่มหลาย รีเฟรช ล้างรูป');
+  bar.appendChild(more);
+}
+// Phones: the less-used stock tools, with words instead of bare icons
+function openStockMoreMenu() {
+  var body = el('modalBody'); body.innerHTML = '';
+  var box = div('wh-more');
+  [['&#x1F4CB;', 'เพิ่มหลายรายการ', 'วางรายการจากชีตหรือพิมพ์ทีละบรรทัด', openBulkStockModal],
+   ['&#x21BB;', 'รีเฟรช', 'โหลดคลังสินค้าใหม่', function() { loadStock(renderStockContent); }],
+   ['&#x1F9F9;', 'ล้างรูปที่ไม่ได้ใช้', 'ตรวจรูปบน Cloudinary ที่ไม่มีอะไรใช้แล้ว (ถามก่อนลบ)', openPhotoSweep]
+  ].forEach(function(x) {
+    var b = makeBtn('wh-more-item', '<span class="wh-more-ic" aria-hidden="true">' + x[0] + '</span><span><strong>' + x[1] + '</strong><small>' + x[2] + '</small></span>', function() { closeModal(); x[3](); });
+    b.type = 'button'; box.appendChild(b);
+  });
+  body.appendChild(box);
+  openModal('เพิ่มเติม', '', null);
 }
 
 // เลือกทั้งหมด: every shown item that still has stock, at the same amounts a tap would pick;
@@ -8546,19 +8575,7 @@ function renderStockContent() {
   var tgt = div('wh-target');
   var tLbl = document.createElement('span'); tLbl.className = 'wh-target-label'; tLbl.textContent = 'นำเข้าไปที่';
   tgt.appendChild(tLbl);
-  // Same card picker as the other pages; re-made on each pick so it shows the choice
-  var tSlot = div('lp-slot'); tgt.appendChild(tSlot);
-  (function drawTarget() {
-    tSlot.innerHTML = '';
-    tSlot.appendChild(listPicker(lists.map(function(l) {
-      return { id: l.sheetId, name: l.name + (l.status === 'Open' ? '' : ' (ปิดรับ)') };
-    }), _whTarget, function(id) {
-      _whTarget = id; tgt.classList.remove('need');
-      try { localStorage.setItem('whTargetList', _whTarget); } catch (e) {}
-      drawTarget();
-      renderStockCards(el('stockCardGrid'), stockSearchQuery);
-    }, 'นำเข้าไปที่', '— เลือกรายการสั่งซื้อ —'));
-  })();
+  tgt.appendChild(div('lp-slot wh-target-slot'));
   wrap.appendChild(tgt);
 
   // ── Stats: variant stock counts too; unlimited items are counted separately ──
@@ -8573,37 +8590,76 @@ function renderStockContent() {
   });
   var statRow = div('stat-row');
   statRow.appendChild(makeStat('สินค้าในคลัง', stockCache.length, ''));
-  statRow.appendChild(makeStat('สต็อกรวม', total.toLocaleString('th-TH') + (unlimited ? ' · ∞ ' + unlimited + ' รายการ' : ''), 'success'));
+  statRow.appendChild(makeStat('สต็อกรวม', total.toLocaleString('th-TH') + ' ชิ้น', 'success'));
+  if (unlimited) statRow.appendChild(makeStat('ไม่จำกัดจำนวน', unlimited.toLocaleString('th-TH') + ' รายการ', ''));
   wrap.appendChild(statRow);
 
   var grid = document.createElement('div'); grid.id = 'stockCardGrid'; grid.className = 'wh-grid';
   wrap.appendChild(grid);
 
   // ── Search + scan at the top (stays put while scrolling) ──
-  var sRow = div('wh-search wh-search-top');
+  var top = div('wh-search-top');
+  var sRow = div('wh-search'); top.appendChild(sRow);
   var sInp = document.createElement('input'); sInp.type = 'search'; sInp.id = 'whSearch';
   sInp.placeholder = 'ค้นหาชื่อหรือบาร์โค้ด…'; sInp.setAttribute('aria-label', 'ค้นหาสินค้าในคลัง'); sInp.value = stockSearchQuery;
   sInp.oninput = function() { stockSearchQuery = sInp.value.toLowerCase().trim(); renderStockCards(grid, stockSearchQuery); };
   var scan = makeBtn('wh-scan', '&#x1F4F7;'); scan.type = 'button'; scan.title = 'สแกนบาร์โค้ด 1 ชิ้นเพื่อค้นหาและเลือกสินค้า'; scan.setAttribute('aria-label', 'สแกนบาร์โค้ดเพื่อค้นหาสินค้า');
   scan.onclick = whScanOnce;
   sRow.appendChild(sInp); sRow.appendChild(scan);
-  wrap.insertBefore(sRow, wrap.firstChild);
-  // เลือกทั้งหมด, นำเข้า and ลบ live in the top bar
+  // Selection bar: shows once something is ticked, pinned with the search at the top (the
+  // bottom of the screen is Faye's): what's picked, where it goes, นำเข้า; ลบ kept apart
+  var sel = div('wh-selbar'); sel.id = 'whSelBar'; sel.hidden = true;
+  var r1 = div('wh-selbar-row');
+  var clr = makeBtn('wh-sel-clear', '&#x2715;', function() { whPicked().forEach(whUnpick); whRerender(); });
+  clr.type = 'button'; clr.setAttribute('aria-label', 'ยกเลิกที่เลือกทั้งหมด'); clr.title = 'ยกเลิกที่เลือก';
+  r1.appendChild(clr);
+  var cnt = div('wh-sel-count'); cnt.id = 'whSelCount'; cnt.setAttribute('aria-live', 'polite'); r1.appendChild(cnt);
+  var del = makeBtn('btn btn-ghost btn-sm wh-sel-del', '&#x1F5D1; <span class="tb-lb">ลบ</span>', whDeleteSelected);
+  del.type = 'button'; del.id = 'whDelSelBtn'; r1.appendChild(del);
+  sel.appendChild(r1);
+  var r2 = div('wh-selbar-row');
+  r2.appendChild(div('lp-slot wh-target-slot'));
+  var go = makeBtn('btn btn-primary wh-sel-go', '<span class="tb-lb">นำเข้า</span>', function() { pushSelectedToShop(_whTarget); });
+  go.type = 'button'; go.id = 'stockPushBtn'; r2.appendChild(go);
+  sel.appendChild(r2);
+  top.appendChild(sel);
+  wrap.insertBefore(top, wrap.firstChild);
   el('content').appendChild(wrap);
+  whDrawTargets(lists);
   renderStockCards(grid, stockSearchQuery);
+}
+// The round picker (same card picker as the other pages) in every slot: the card above
+// the list and the selection bar; re-made on each pick so both show the choice
+function whDrawTargets(lists) {
+  lists = lists || getVisibleLists();
+  var items = lists.map(function(l) { return { id: l.sheetId, name: l.name + (l.status === 'Open' ? '' : ' (ปิดรับ)') }; });
+  Array.prototype.forEach.call(document.querySelectorAll('.wh-target-slot'), function(slot) {
+    slot.innerHTML = '';
+    slot.appendChild(listPicker(items, _whTarget, function(id) {
+      _whTarget = id;
+      Array.prototype.forEach.call(document.querySelectorAll('.wh-target.need, .wh-selbar.need'), function(x) { x.classList.remove('need'); });
+      try { localStorage.setItem('whTargetList', _whTarget); } catch (e) {}
+      whDrawTargets(lists);
+      whRerender();
+    }, 'นำเข้าไปที่', '— นำเข้าไปที่รายการไหน —'));
+  });
 }
 
 function refreshStockPushBar() {
   var picked = whPicked(), rows = picked.filter(whImportable);
   var pcs = 0;
   rows.forEach(function(p) { pcs += whChosenPieces(p); });
-  var go = el('stockPushBtn'), all = el('whImpAllBtn'), del = el('whDelSelBtn');
+  var go = el('stockPushBtn'), all = el('whImpAllBtn'), del = el('whDelSelBtn'), bar = el('whSelBar');
+  if (bar) {
+    bar.hidden = !picked.length;
+    var c = el('whSelCount');
+    if (c) c.textContent = 'เลือก ' + picked.length + ' รายการ' + (rows.length ? ' · ' + pcs + ' ชิ้น' : '') + (picked.length > rows.length ? ' (หมด ' + (picked.length - rows.length) + ')' : '');
+  }
   if (go) {
     go.disabled = !rows.length;
-    go.querySelector('.tb-lb').textContent = rows.length ? 'นำเข้า (' + rows.length + ')' : 'นำเข้า';
-    go.title = rows.length ? 'นำเข้า ' + rows.length + ' รายการ · ' + pcs + ' ชิ้น' : 'เลือกสินค้าที่จะนำเข้าก่อน';
+    go.querySelector('.tb-lb').textContent = 'นำเข้า';
+    go.title = rows.length ? 'นำเข้า ' + rows.length + ' รายการ · ' + pcs + ' ชิ้น' : 'สินค้าที่เลือกหมดแล้ว นำเข้าไม่ได้';
     go.setAttribute('aria-label', go.title);
-    if (rows.length) go.setAttribute('data-n', rows.length); else go.removeAttribute('data-n');
   }
   if (all) {
     var shown = whShownItems();
@@ -8615,7 +8671,7 @@ function refreshStockPushBar() {
   }
   if (del) {
     del.disabled = !picked.length;
-    del.querySelector('.tb-lb').textContent = picked.length ? 'ลบ (' + picked.length + ')' : 'ลบ';
+    del.querySelector('.tb-lb').textContent = 'ลบ';
     del.title = picked.length ? 'ลบ ' + picked.length + ' รายการที่เลือกออกจากคลัง' : 'แตะเลือกสินค้าที่จะลบก่อน';
     del.setAttribute('aria-label', del.title);
   }
@@ -8916,8 +8972,9 @@ function whScanOnce() {
 
 function pushSelectedToShop(targetSheetId) {
   if (!targetSheetId) {
-    toast('เลือกรายการปลายทางด้านบนก่อน', 'error');
-    var t = document.querySelector('.wh-target'); if (t) { t.classList.add('need'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    toast('เลือกก่อนว่าจะนำเข้าไปที่รายการไหน', 'error');
+    var t = el('whSelBar') || document.querySelector('.wh-target');
+    if (t) { t.classList.add('need'); var pb = t.querySelector('.lp-btn'); if (pb) pb.focus(); }
     return;
   }
   var items = [];
@@ -10281,7 +10338,7 @@ function appendLinkedProductSyncOption(container, inputId, linkedListCount) {
   note.style.cssText = 'display:block;margin-top:3px;font-size:0.75rem;color:var(--text-2);line-height:1.45;';
   note.textContent = count
     ? 'ชื่อ ราคา รูปภาพ สถานะ และตัวเลือก จะเปลี่ยนตามคลัง — จำนวนคงเหลือของแต่ละรายการไม่เปลี่ยน'
-    : 'ยังไม่มีสินค้าที่เชื่อมกับคลังนี้ รายการเก่าที่มีบาร์โค้ดตรงกันจะเชื่อมหลังรัน schema.sql ล่าสุด';
+    : 'ยังไม่มีสินค้าในรายการสั่งซื้อที่เชื่อมกับคลังนี้ — นำเข้าแล้วจะเชื่อมให้เอง';
   textWrap.appendChild(title); textWrap.appendChild(note);
   wrap.appendChild(checkbox); wrap.appendChild(textWrap); container.appendChild(wrap);
   return checkbox;
