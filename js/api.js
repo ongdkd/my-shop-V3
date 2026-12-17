@@ -1243,8 +1243,9 @@
 
     getOrderLists: async function () {
       requireSb();
-      var data = await fetchLists();
-      var covers = await firstProductImages();
+      // Both at once: the rounds and their cover pictures don't depend on each other
+      var both = await Promise.all([fetchLists(), firstProductImages()]);
+      var data = both[0], covers = both[1];
       var out = [];
       for (var i = 0; i < data.length; i++) {
         var row = data[i];
@@ -3613,4 +3614,14 @@
     }),
     host: { close: function () {} }
   };
+
+  // Repeat visits: sw.js keeps the versioned files and the shop pages (see its comments).
+  // Registered after the page has loaded so it never competes with the first visit.
+  // Off on this PC's test server unless localStorage 'kaga-sw' = 'on'.
+  try {
+    var local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+    if ('serviceWorker' in navigator && (!local || localStorage.getItem('kaga-sw') === 'on')) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    }
+  } catch (e) { /* no service worker: the site works as before */ }
 })();
