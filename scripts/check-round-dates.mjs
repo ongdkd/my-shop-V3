@@ -8,7 +8,7 @@ const grab = (src, name) => { const m = src.match(new RegExp('function ' + name 
 const index = read('js/index.js'), admin = read('js/admin.js'), api = read('js/api.js');
 
 // Card text (js/index.js closesText): Thailand time whatever this computer's time zone
-const ctx = { Date, Object, Math, isNaN, escapeHtml: (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';') };
+const ctx = { Date, Object, Math, isNaN, uiIcon: (n) => '<svg data-i="' + n + '"></svg>', escapeHtml: (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';') };
 vm.runInNewContext(grab(index, 'closesText') + grab(index, 'closesHtml') + 'this.closesText = closesText; this.closesHtml = closesHtml;', ctx);
 const at = (s) => Date.parse(s);
 const T = '2026-12-24T17:00:00+07:00';

@@ -135,9 +135,9 @@
     var pic = h('div', 'st-pthumb');
     if (/^https?:\/\//.test(o.image || '')) {
       var im = document.createElement('img'); im.src = o.image; im.alt = ''; im.loading = 'lazy';
-      im.onerror = function () { im.remove(); pic.textContent = gift ? '🎁' : '🛍️'; };
+      im.onerror = function () { im.remove(); pic.innerHTML = uiIcon(gift ? 'gift' : 'bag'); };
       pic.appendChild(im);
-    } else pic.textContent = gift ? '🎁' : '🛍️';
+    } else pic.innerHTML = uiIcon(gift ? 'gift' : 'bag');
     row.appendChild(pic);
     var main = h('div', 'st-item-main');
     main.appendChild(h('div', 'st-pname', gift ? n.name.replace(/^ของแถม\s*:\s*/, '') : n.name));
@@ -360,7 +360,7 @@
       });
       if (oneParcel) {
         var o0 = l.items[0], parcel = h('div', 'st-parcel');
-        parcel.appendChild(h('span', 'st-pill shipped', (tab.id === 'done' ? '✓ จัดส่งแล้ว ' : '📦 จัดส่งแล้ว ') + day(o0.shippedAt)));
+        parcel.appendChild(h('span', 'st-pill shipped', (tab.id === 'done' ? '✓ จัดส่งแล้ว ' : 'จัดส่งแล้ว ') + day(o0.shippedAt)));
         parcel.appendChild(trackingLine(o0.tracking, o0.courier, tab.id === 'ship' ? ctx.trackStatus[o0.tracking] || 'รอเข้ารับพัสดุ' : ''));
         card.appendChild(parcel);
       }
@@ -379,7 +379,7 @@
           due.appendChild(later);
         }
         var btns = h('div', 'st-foot-btns');
-        btns.appendChild(payButton('🧾 ใบสั่งซื้อ', function () { openOrderSlip(l, sum, pcs); }, true));
+        btns.appendChild(addIcon(payButton('ใบสั่งซื้อ', function () { openOrderSlip(l, sum, pcs); }, true), 'receipt'));
         btns.appendChild(slipButton('ส่งสลิป', function () { openPay({ listId: l.id, title: l.name, amount: sum }); }));
         if (autoPay && l.id === autoPay && slipsOn()) { autoPay = null; setTimeout(function () { openPay({ listId: l.id, title: l.name, amount: sum }); }, 0); }
         foot.appendChild(btns);
@@ -520,7 +520,7 @@
         file = new File([arr], fname, { type: 'image/png' });
       } catch (e) { file = null; }
       if (down) {
-        var a = h('a', 'st-btn', '⬇ ดาวน์โหลด'); a.href = url; a.download = fname; acts.appendChild(a);
+        var a = addIcon(h('a', 'st-btn', 'ดาวน์โหลด'), 'download'); a.href = url; a.download = fname; acts.appendChild(a);
       } else if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
         var share = h('button', 'st-btn', 'บันทึก / แชร์รูป'); share.type = 'button';
         share.onclick = function () { navigator.share({ files: [file] }).catch(function () {}); };
@@ -557,7 +557,7 @@
       });
       var foot = h('div', 'st-card-foot');
       // The shop keeps a paid bill to ship with the customer's next order (one delivery fee)
-      if (bill.holdAt) foot.appendChild(h('div', 'st-paid hold', '⏸ ร้านพักไว้ จะส่งพร้อมออเดอร์ถัดไปของคุณ ไม่ต้องจ่ายค่าส่งซ้ำ'));
+      if (bill.holdAt) foot.appendChild(addIcon(h('div', 'st-paid hold', 'ร้านพักไว้ จะส่งพร้อมออเดอร์ถัดไปของคุณ ไม่ต้องจ่ายค่าส่งซ้ำ'), 'pause'));
       if (bill.fee === null || bill.fee === undefined) {
         foot.appendChild(amountBox('ส่วนที่เหลือ ' + baht(rest) + ' + ค่าส่ง', 'รอร้านแจ้งค่าส่ง'));
       } else {

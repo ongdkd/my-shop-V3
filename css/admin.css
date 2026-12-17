@@ -1729,3 +1729,67 @@ html.no-faye #faye{display:none!important;}
 .ep-closes{display:flex;gap:8px;align-items:center;}
 .ep-closes .bcard-input{flex:1;min-width:0;}
 .ep-closes-clear{flex:none;}
+
+/* ── คลังสินค้า: selection bar, compact phone header, card buttons, Faye out of the way ── */
+/* Selection bar: pinned with the search at the top once something is ticked (the bottom
+   corner is Faye's). Row 1: what's picked + ลบ kept apart; row 2: where to + นำเข้า */
+.wh-search-top{display:block;}
+.wh-selbar{display:flex;flex-direction:column;gap:8px;margin-top:10px;padding:10px;border:1.5px solid var(--primary);border-radius:14px;background:var(--primary-light);transition:border-color .2s,box-shadow .2s;}
+.wh-selbar[hidden]{display:none;}
+.wh-selbar.need{border-color:var(--error);box-shadow:0 0 0 3px var(--error-light);}
+.wh-selbar-row{display:flex;align-items:center;gap:8px;min-width:0;}
+.wh-sel-clear{flex:none;width:44px;height:44px;border-radius:12px;border:1.5px solid var(--border-strong);background:var(--surface);color:var(--text-2);font-size:1rem;cursor:pointer;}
+.wh-sel-count{flex:1;min-width:0;font-size:.88rem;font-weight:700;color:var(--text);line-height:1.3;}
+.wh-sel-del{flex:none;min-height:44px;color:var(--error);border-color:rgba(255,71,87,.35);}
+.wh-selbar .lp-slot{flex:1;min-width:0;}
+.wh-selbar .lp-btn{width:100%;min-height:44px;}
+.wh-sel-go{flex:none;min-height:44px;padding:0 22px;font-weight:700;}
+@media(min-width:851px){
+  .wh-selbar{flex-direction:row;align-items:center;}
+  .wh-selbar-row:first-child{flex:1 1 auto;}
+  .wh-selbar-row:last-child{flex:1 1 420px;}
+}
+/* Room to scroll the last cards up past Faye */
+@media(max-width:850px){ .wh{padding-bottom:120px;} }
+
+/* "⋯" menu (phones): the less-used stock tools, labelled */
+.tb-more{display:none;}
+.wh-more{display:flex;flex-direction:column;gap:8px;}
+.wh-more-item{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:10px 14px;border:1.5px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);font-family:var(--font);text-align:left;cursor:pointer;}
+.wh-more-item:active{background:var(--primary-light);border-color:var(--primary);}
+.wh-more-item strong{display:block;font-size:.92rem;}
+.wh-more-item small{display:block;font-size:.76rem;color:var(--text-2);line-height:1.4;}
+.wh-more-ic{flex:none;width:28px;font-size:1.3rem;text-align:center;}
+
+@media(max-width:560px){
+  /* One compact header row: ☰ คลังสินค้า · ＋ · ☑ · ⋯ · 🔔 (big enough to tap) */
+  .topbar.topbar-compact{flex-wrap:nowrap;gap:6px;}
+  .topbar.topbar-compact>div:first-child{flex:1 1 auto;min-width:0;}
+  .topbar.topbar-compact .topbar-title{display:block;overflow:hidden;text-overflow:ellipsis;}
+  .topbar.topbar-compact .topbar-actions{flex:0 0 auto;width:auto;margin:0;padding:0;overflow:visible;gap:6px;}
+  .topbar.topbar-compact .tb-spacer,.topbar.topbar-compact .tb-desk{display:none;}
+  .topbar.topbar-compact .tb-more{display:inline-flex;}
+  .topbar.topbar-compact .tb-btn{width:44px;height:44px;min-height:44px;padding:0;gap:0;justify-content:center;}
+  .topbar.topbar-compact .tb-btn .tb-lb{display:none;}
+
+  /* Card buttons: the amount box and "เลือกแบบ" get their own full row, so nothing is cut */
+  .wcard-foot{flex-wrap:wrap;}
+  .wcard-foot>.pcard-stepper,.wcard-foot>.wcard-pick{flex:1 1 100%;order:2;}
+  .wcard-foot>.wcard-note{flex:1 1 auto;}
+  .wcard-foot>.wcard-linkbtn,.wcard-foot>.wcard-pick+.wcard-edit,.wcard-foot>.pcard-stepper+.wcard-edit{margin-left:auto;}
+  .wcard-foot .pstep{width:44px;}
+}
+
+/* Phones: Faye slides mostly off the edge while the page scrolls (js/admin.js) */
+.faye{transition:transform .25s ease-out,opacity .25s ease-out;}
+.faye.tucked{transform:translateX(72%);opacity:.45;pointer-events:none;}
+.faye.left.tucked{transform:translateX(-72%);}
+@media(prefers-reduced-motion:reduce){.faye{transition:none;}}
+
+/* Stock page line icons (whIcon in js/admin.js) */
+.tb-btn .tb-ic{display:inline-flex;}
+.wh-scan,.wh-sel-clear{display:inline-flex;align-items:center;justify-content:center;color:var(--primary);}
+.wh-sel-clear{color:var(--text-2);}
+.wcard-linkbtn{display:inline-flex;align-items:center;justify-content:center;}
+.wh-more-ic{display:flex;justify-content:center;color:var(--primary);}
+.state-empty>.ui-ic{width:28px;height:28px;}

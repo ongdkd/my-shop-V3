@@ -9,7 +9,7 @@
   // A season: its setting keys, default dates and stylesheet. More seasons = more entries here
   // (plus their fields in SHOP_RULES and their art); only one shows at a time, the first that is on.
   var SEASONS = [
-    { id: 'xmas', mode: cfg.xmas, from: cfg.xmasFrom, to: cfg.xmasTo, intro: cfg.xmasIntro, dates: ['12-01', '01-06'], css: 'css/theme-xmas.css?v=20261218d' }
+    { id: 'xmas', mode: cfg.xmas, from: cfg.xmasFrom, to: cfg.xmasTo, intro: cfg.xmasIntro, dates: ['12-01', '01-06'], css: 'css/theme-xmas.css?v=20261218f' }
   ];
   var query = new URLSearchParams(location.search), q = query.get('theme'), d = new Date();
   var md = ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);

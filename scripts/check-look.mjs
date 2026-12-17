@@ -42,3 +42,20 @@ assert.equal(pics.pic(P, null), 'main.jpg', 'nothing chosen');
 assert.equal(pics.pic({ image: 'x.jpg' }, 'A:1'), 'x.jpg', 'no option details');
 assert.ok(index.includes('image:safeImg(pictureFor(product,option))'), 'the cart keeps the option picture');
 console.log('check-look: ok');
+
+// Every icon a page asks for exists in js/icons.js (a missing one would quietly show the "?" icon)
+{
+  const icons = fs.readFileSync('js/icons.js', 'utf8');
+  const have = new Set([...icons.matchAll(/^\s+(\w+): '</gm)].map(m => m[1]));
+  const used = new Set();
+  for (const f of ['js/admin.js', 'js/settings.js', 'js/profile.js', 'js/pos.js', 'js/index.js', 'js/status.js', 'js/packing.js', 'admin.html', 'index.html', 'status.html', 'pos.html']) {
+    const s = fs.readFileSync(f, 'utf8');
+    for (const m of s.matchAll(/uiIcon\(((?:[^()]|\([^()]*\))*)\)/g)) for (const q of m[1].matchAll(/(?<!==\s?)'(\w+)'/g)) used.add(q[1]);
+    for (const m of s.matchAll(/, '(\w+)'\);?$|\), '(\w+)'\)/gm)) if (/addIcon/.test(s.slice(Math.max(0, m.index - 300), m.index))) used.add(m[1] || m[2]);
+    for (const m of s.matchAll(/data-icon="(\w+)"/g)) used.add(m[1]);
+    for (const m of s.matchAll(/^\s+\['(\w+)', '/gm)) if (f === 'js/pos.js') used.add(m[1]); // POS guide rows
+  }
+  const missing = [...used].filter(n => !have.has(n));
+  assert.deepEqual(missing, [], 'icons used but not in js/icons.js: ' + missing.join(', '));
+  console.log('check-look: icons ok (' + used.size + ' used)');
+}

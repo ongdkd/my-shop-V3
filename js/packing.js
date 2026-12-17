@@ -60,7 +60,7 @@
     var sheet = el('div', 'pk-sheet'); sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true');
     sheet.setAttribute('aria-label', 'แพ็คของ ' + title);
     var head = el('div', 'pk-head');
-    var h = el('div', 'pk-title'); h.appendChild(el('strong', '', '📦 แพ็คของ')); h.appendChild(el('span', '', title));
+    var h = el('div', 'pk-title'); h.appendChild(addIcon(el('strong', '', 'แพ็คของ'), 'box')); h.appendChild(el('span', '', title));
     head.appendChild(h);
     var x = el('button', 'pk-close', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'ปิด'); x.onclick = close; head.appendChild(x);
     sheet.appendChild(head);
@@ -68,7 +68,7 @@
     sheet.appendChild(prog);
 
     var find = el('div', 'pk-find');
-    var cam = el('button', 'pk-cam', '📷 สแกน'); cam.type = 'button'; cam.onclick = toggleCam;
+    var cam = addIcon(el('button', 'pk-cam', 'สแกน'), 'camera'); cam.type = 'button'; cam.onclick = toggleCam;
     var input = el('input', 'pk-input'); input.type = 'search'; input.placeholder = 'สแกน หรือพิมพ์ชื่อสินค้า';
     input.setAttribute('aria-label', 'สแกนบาร์โค้ด หรือพิมพ์ชื่อสินค้า'); input.autocomplete = 'off'; input.enterKeyHint = 'search';
     find.appendChild(cam); find.appendChild(input);
@@ -140,7 +140,7 @@
     }
     function pic(url) {
       var w = el('div', 'pk-pic');
-      if (url) { var i = el('img'); i.src = thumb(url); i.alt = ''; i.loading = 'lazy'; w.appendChild(i); } else w.textContent = '📦';
+      if (url) { var i = el('img'); i.src = thumb(url); i.alt = ''; i.loading = 'lazy'; w.appendChild(i); } else w.innerHTML = uiIcon('box');
       return w;
     }
     function billRow(r) {
@@ -317,7 +317,7 @@
     // ── Camera: keeps scanning; the same code counts again only after it leaves the frame ──
     function toggleCam() { if (stopCam) stopCamera(); else startCamera(); }
     function startCamera() {
-      camBox.hidden = false; cam.textContent = '⏹ ปิดกล้อง'; camMsg.textContent = 'กำลังเปิดกล้อง...';
+      camBox.hidden = false; cam.innerHTML = uiIcon('stop') + ' ปิดกล้อง'; camMsg.textContent = 'กำลังเปิดกล้อง...';
       var last = '', lastAt = 0, seen = '', streak = 0;
       function onRead(text) {
         text = String(text || '').trim(); if (!text) return;
@@ -355,7 +355,7 @@
     }
     function stopCamera() {
       if (stopCam) { try { stopCam(); } catch (e) {} stopCam = null; }
-      camView.innerHTML = ''; camBox.hidden = true; cam.textContent = '📷 สแกน';
+      camView.innerHTML = ''; camBox.hidden = true; cam.innerHTML = uiIcon('camera') + ' สแกน';
     }
 
     function close() {
