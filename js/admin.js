@@ -2448,7 +2448,15 @@ function renderOrdersPanel() {
   el('topbarActions').innerHTML = '';
 
   var wrap = document.createElement('div');
-  var ctlSlot = document.createElement('div'); wrap.appendChild(ctlSlot);
+  // Phones: date range, round picker and the money box fold into one line, so the
+  // orders start near the top; a tap opens them. Desktop always shows them.
+  var fold = document.createElement('details'); fold.className = 'ord-fold'; fold.id = 'ordFold';
+  fold.open = _ordFoldOpen || window.matchMedia('(min-width: 851px)').matches;
+  fold.addEventListener('toggle', function() { if (!window.matchMedia('(min-width: 851px)').matches) _ordFoldOpen = fold.open; });
+  var fsum = document.createElement('summary'); fsum.className = 'ord-fold-sum';
+  fsum.innerHTML = '<span class="ord-fold-what" id="ordFoldWhat"></span><span class="ord-fold-money" id="ordFoldMoney"></span>' + uiIcon('settings');
+  fold.appendChild(fsum); wrap.appendChild(fold);
+  var ctlSlot = document.createElement('div'); fold.appendChild(ctlSlot);
   renderOrdersControls(ctlSlot);
 
   // List picker: a button that opens a search box and the lists as cards
@@ -2462,13 +2470,14 @@ function renderOrdersPanel() {
     else { selectedSheetId = id; selectedSheetName = (visibleLists.filter(function(l) { return l.sheetId === id; })[0] || {}).name || ''; }
     setTopbar('คำสั่งซื้อ', 'จาก: ' + (id ? selectedSheetName : 'ทุกรายการ')); renderOrdersPanel();
   }));
-  pickerCard.appendChild(pickHead); wrap.appendChild(pickerCard);
+  pickerCard.appendChild(pickHead); fold.appendChild(pickerCard);
+  var moneySlot = document.createElement('div'); moneySlot.id = 'ordMoneySlot'; fold.appendChild(moneySlot);
 
   var tableHolder = document.createElement('div'); tableHolder.id = 'ordersTable';
   if (!selectedSheetId) tableHolder.appendChild(div('state-empty', uiIcon('pin') + ' เลือกรายการด้านบนเพื่อดูคำสั่งซื้อ'));
   else tableHolder.appendChild(makeSpinner());
   
-  wrap.appendChild(tableHolder); el('content').innerHTML = ''; el('content').appendChild(wrap);
+  wrap.appendChild(tableHolder); el('content').innerHTML = ''; el('content').appendChild(wrap); ordFoldWhat();
   
   if (selectedSheetId === 'ALL') loadAllOrders();
   else if (selectedSheetId) loadOrders(selectedSheetId);
@@ -2513,6 +2522,14 @@ function loadOrders(sheetId) {
 
 // ── Orders: date range + view (order cards / per-item sales summary) ──
 var _ordRange = { preset: 'all', from: '', to: '' };
+var _ordFoldOpen = false; // phones: the folded filters stay open once opened
+// The folded line: "ทุกวัน · ทุกรายการ" (+ the money, set by renderOrdersTable)
+function ordFoldWhat() {
+  var w = el('ordFoldWhat'); if (!w) return;
+  var r = { today: 'วันนี้', '7d': '7 วัน', month: 'เดือนนี้', all: 'ทุกวัน' }[_ordRange.preset] ||
+    ((_ordRange.from || '…') + ' – ' + (_ordRange.to || '…'));
+  w.textContent = r + ' · ' + (selectedSheetId && selectedSheetId !== 'ALL' ? selectedSheetName : 'ทุกรายการ');
+}
 var _ordView = 'orders'; // 'orders' | 'items'
 function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function setOrdPreset(p) {
@@ -2534,7 +2551,7 @@ function ordersInRange(list) {
 var _ordLast = null; // last render args, so the section can redraw the list without reloading
 // (Re)draw the view + range section; any change redraws it and the current orders
 function renderOrdersControls(slot) {
-  slot.innerHTML = '';
+  slot.innerHTML = ''; ordFoldWhat();
   slot.appendChild(buildOrdersControls(function() {
     renderOrdersControls(slot);
     if (_ordLast && document.body.contains(_ordLast.holder)) renderOrdersTable(_ordLast.orders, _ordLast.holder, _ordLast.isAllView);
@@ -2657,7 +2674,7 @@ function buildItemSummary(orders) {
     top.appendChild(div('isum-qty', '<strong>' + g.qty + '</strong> ชิ้น'));
     row.appendChild(top);
     var nums = div('isum-nums');
-    [['ราคาหยวน', unit(g.yu, '¥')], ['รวมราคาหยวน', yen(g.yuan)], ['ราคา Full', unit(g.fu, '฿')], ['Total Full', baht(g.full)]].forEach(function(n, j) {
+    [['ราคา (หยวน)', unit(g.yu, '¥')], ['รวม (หยวน)', yen(g.yuan)], ['ราคาเต็ม', unit(g.fu, '฿')], ['รวมราคาเต็ม', baht(g.full)]].forEach(function(n, j) {
       var c = div('isum-num' + (j % 2 ? ' total' : ''));
       c.appendChild(div('isum-num-l', n[0])); var v = div('isum-num-v'); v.textContent = n[1]; c.appendChild(v);
       nums.appendChild(c);
@@ -2762,6 +2779,8 @@ function loadPaidBills() {
 
 function renderOrdersTable(orders, holder, isAllView) {
   holder.innerHTML = ''; _ordSearch = null;
+  var moneySlot = el('ordMoneySlot'), foldMoney = el('ordFoldMoney');
+  if (moneySlot) moneySlot.innerHTML = ''; if (foldMoney) foldMoney.textContent = '';
   if (!orders || !orders.length) { holder.appendChild(div('state-empty', uiIcon('inbox') + ' ยังไม่มีคำสั่งซื้อค่ะ')); return; }
 
   // Sort by timestamp descending so newest are at the top
@@ -2795,10 +2814,13 @@ function renderOrdersTable(orders, holder, isAllView) {
     if (orders[i].payType !== 'Gift') totalItems += Number(orders[i].qty) || 0; // gifts aren't sold pieces
   }
 
-  holder.appendChild(orderMoneyCard({
-    orders: orders.length, customers: Object.keys(uCust).length, pieces: totalItems,
-    total: totalRev + depRest, owed: depOwed, owedBilled: owedBilled, depSum: depSum, known: !!_paidBills
-  }));
+  var money = { orders: orders.length, customers: Object.keys(uCust).length, pieces: totalItems,
+    total: totalRev + depRest, owed: depOwed, owedBilled: owedBilled, depSum: depSum, known: !!_paidBills };
+  (moneySlot || holder).appendChild(orderMoneyCard(money));
+  if (foldMoney) {
+    var gotPct = money.total > 0 ? Math.round((money.total - money.owed) / money.total * 100) : 100;
+    foldMoney.textContent = baht(money.total) + (money.known ? ' · เก็บแล้ว ' + gotPct + '%' : '');
+  }
 
   var card = div('section-card');
   var hdr = div('section-card-header');
@@ -2854,10 +2876,11 @@ function renderOrdersTable(orders, holder, isAllView) {
   // เปิดชีต only when the picked list has a sheet linked (never in the all-lists view)
   var hasSheet = selectedSheetId && selectedSheetId !== 'ALL' && allLists.some(function(l) { return l.sheetId === selectedSheetId && l.url; });
   if (hasSheet) rightWrap.appendChild(openShopBtn);
-  rightWrap.appendChild(searchWrap);
+  var stick = div('ord-stick'); stick.appendChild(searchWrap);
 
   hdr.appendChild(rightWrap);
   card.appendChild(hdr);
+  card.appendChild(stick);
 
   if (_ordView === 'items') { card.appendChild(buildItemSummary(orders)); holder.appendChild(card); return; }
 
@@ -2998,7 +3021,7 @@ function renderOrdersTable(orders, holder, isAllView) {
     if (!isAllView) {
       var gSel = document.createElement('input'); gSel.type = 'checkbox'; gSel.className = 'ocard-sel';
       gSel.setAttribute('aria-label', 'เลือกคำสั่งซื้อทั้งหมดของ ' + o0.customer);
-      head.appendChild(gSel);
+      head.appendChild(selHit(gSel));
     }
     var who = div('ocard-who');
     var nm = document.createElement('span'); nm.className = 'ocard-name'; nm.textContent = o0.customer || '—'; who.appendChild(nameRow(nm, o0.customer));
@@ -3058,7 +3081,7 @@ function renderOrdersTable(orders, holder, isAllView) {
         var sel = document.createElement('input'); sel.type = 'checkbox'; sel.className = 'order-sel';
         sel.setAttribute('data-row', o.rowIndex); sel.setAttribute('aria-label', 'เลือก ' + o.product);
         sel._order = o; // for อัปเดตสถานะ on the selected items
-        it.appendChild(sel);
+        it.appendChild(selHit(sel));
       }
       var info = div('oitem-info');
       var pn = div('oitem-name'); pn.textContent = shortProduct(o); pn.title = o.product; info.appendChild(pn);
@@ -3106,24 +3129,27 @@ function renderOrdersTable(orders, holder, isAllView) {
     var ship = div('ocard-ship' + (allCancelled ? ' cancel' : !waiting ? ' done' : waiting < g.items.length ? ' part' : ''));
     var stText = oneStatus ? statusText(g.items[0]) : shippedN ? 'ส่งแล้ว ' + shippedN + '/' + g.items.length + ' รายการ' : 'หลายสถานะ';
     if (stText) { var st = div('ocard-ship-info'); st.textContent = stText; ship.appendChild(st); }
+    var row = div('ocard-acts'); ship.appendChild(row);
     // Slips this customer sent for this list
     var pays = _ordPayments.filter(function(p) { return p.listId === o0.listId && normCust(p.customer) === normCust(o0.customer); });
     if (pays.length) {
-      ship.appendChild(makeBtn('btn btn-ghost btn-sm', uiIcon('receipt') + ' สลิป (' + pays.length + ')',
+      row.appendChild(makeBtn('btn btn-ghost btn-sm', uiIcon('receipt') + ' สลิป (' + pays.length + ')',
         (function(ps, who) { return function() { openPaymentsModal(ps, who); }; })(pays, o0.customer)));
     }
     if (o0.remark !== 'POS') {
       var mvBtn = makeBtn('btn btn-ghost btn-sm touch-only', '&#x21C4; ย้าย', (function(gr) { return function() { openMoveModal(gr); }; })(g));
       mvBtn.title = 'ย้ายสินค้าไปออเดอร์ของลูกค้าคนอื่น (หรือลากสินค้าไปวางบนการ์ดอื่น)';
-      ship.appendChild(mvBtn);
-      var rmBtn = makeBtn('btn btn-ghost btn-sm', uiIcon('trash') + ' ลบบิล', (function(items, who, paid) { return function() { confirmRemoveOrder(items, who, paid); }; })(g.items, o0.customer, pays.length));
-      rmBtn.title = 'ลบออเดอร์นี้ทั้งบิล (เช่น ลูกค้าไม่โอน) และคืนสต็อก'; rmBtn.classList.add('ocard-del');
-      ship.insertBefore(rmBtn, ship.firstChild); // away from the everyday buttons
+      row.appendChild(mvBtn);
       var addBtn = makeBtn('btn btn-ghost btn-sm', '&#x2B; เพิ่มสินค้า', (function(gr) { return function() { openAddItemsModal(gr.items[0], gr.items[0].billNo || 1); }; })(g));
       addBtn.title = 'เพิ่มสินค้าให้ลูกค้าคนนี้ ของแถมนับรวมกับบิลนี้ แล้วแจ้งยอดที่ต้องโอนเพิ่ม';
-      ship.appendChild(addBtn);
+      row.appendChild(addBtn);
+      // ลบบิล sits behind ⋯, away from the everyday buttons
+      var moreBtn = makeBtn('btn btn-ghost btn-sm ocard-more', uiIcon('more'), (function(items, who, paid) { return function() { openOrderCardMenu(items, who, paid); }; })(g.items, o0.customer, pays.length));
+      moreBtn.type = 'button'; moreBtn.title = 'เพิ่มเติม'; moreBtn.setAttribute('aria-label', 'เพิ่มเติม: ลบบิล ' + (o0.customer || ''));
+      row.appendChild(moreBtn);
     }
-    ship.appendChild(makeBtn('btn btn-sm ' + (waiting ? 'btn-primary' : 'btn-ghost'), waiting ? uiIcon('box') + ' อัปเดตสถานะ' : 'แก้ไข',
+    if (!row.childNodes.length) row.remove();
+    ship.appendChild(makeBtn('btn btn-sm ocard-main ' + (waiting ? 'btn-primary' : 'btn-ghost'), waiting ? uiIcon('box') + ' อัปเดตสถานะ' : uiIcon('edit') + ' แก้ไขสถานะ',
       (function(items) { return function() { openStatusModal(items); }; })(g.items)));
     gc.appendChild(ship);
 
@@ -3200,7 +3226,7 @@ function renderOrdersTable(orders, holder, isAllView) {
   // items can be picked too; the two actions work on whatever is ticked.
   if (!isAllView) {
     list.classList.add('selecting');
-    var acts = div('otool-row'); card.insertBefore(acts, list);
+    var acts = div('otool-row'); stick.appendChild(acts);
     var allBtn = makeBtn('btn btn-ghost btn-sm obar-toggle', '', function() {
       var every = allTicked();
       // Select-all covers every order matching the current search, so the rest are drawn first
@@ -3297,6 +3323,26 @@ function renderOrdersTable(orders, holder, isAllView) {
       refreshDelBtn();
     });
   }
+}
+
+// ⋯ on an order card: the rare, destructive actions
+// A tick box inside a 44px label, so a thumb that lands near it still ticks it
+// The tracking box with a camera button that reads the barcode on the parcel label
+function trackScanRow(inp) {
+  var row = div('trk-row'); row.appendChild(inp);
+  var b = makeBtn('bcard-scan trk-scan', uiIcon('camera'), function() { scanBarcodeInto(inp, b); });
+  b.type = 'button'; b.title = 'สแกนเลขพัสดุจากใบปะหน้า'; b.setAttribute('aria-label', b.title);
+  row.appendChild(b); return row;
+}
+function selHit(cb) { var l = document.createElement('label'); l.className = 'osel-hit'; l.appendChild(cb); return l; }
+function openOrderCardMenu(items, who, paid) {
+  var body = el('modalBody'); body.innerHTML = '';
+  var box = div('wh-more');
+  var del = makeBtn('wh-more-item danger', '<span class="wh-more-ic" aria-hidden="true">' + uiIcon('trash', 22) + '</span><span><strong>ลบบิล</strong><small>ลบออเดอร์นี้ทั้งบิล (เช่น ลูกค้าไม่โอน) และคืนสต็อก · ถามก่อนลบ</small></span>',
+    function() { closeModal(); confirmRemoveOrder(items, who, paid); });
+  del.type = 'button'; box.appendChild(del);
+  body.appendChild(box);
+  openModal(escapeHtml(who || 'คำสั่งซื้อ'), '', null);
 }
 
 // A customer name with a small copy button after it (paste into chat / shipping)
@@ -3420,7 +3466,7 @@ function openShipEdit(items, bill, after) {
     tf = div('modal-field');
     var lbl = document.createElement('label'); lbl.htmlFor = 'editTracking'; lbl.textContent = 'เลขพัสดุ'; tf.appendChild(lbl);
     inp = document.createElement('input'); inp.id = 'editTracking'; inp.autocomplete = 'off'; inp.value = curTrk; inp.placeholder = 'เช่น TH1234567890';
-    tf.appendChild(inp);
+    tf.appendChild(trackScanRow(inp));
     cs = document.createElement('select'); cs.setAttribute('aria-label', 'ขนส่ง'); cs.style.marginTop = '8px';
     [['', 'ขนส่ง (ไม่ระบุ — เดาจากเลขพัสดุ)']].concat(Couriers.list.map(function(c) { return [c.code, c.name]; }))
       .forEach(function(op) { var e = document.createElement('option'); e.value = op[0]; e.textContent = op[1]; cs.appendChild(e); });
@@ -3777,7 +3823,7 @@ function openStatusModal(items, opts) {
   var trk = picked.map(function(o) { return o.tracking || ''; });
   inp.value = trk.every(function(t) { return t === trk[0]; }) ? trk[0] : '';
   inp.onkeydown = function(e) { if (e.key === 'Enter') save(); };
-  tf.appendChild(lbl); tf.appendChild(inp);
+  tf.appendChild(lbl); tf.appendChild(trackScanRow(inp));
   // Courier → the customer gets the right tracking link
   var cs = document.createElement('select'); cs.id = 'shipCourier'; cs.setAttribute('aria-label', 'ขนส่ง');
   cs.style.marginTop = '8px';

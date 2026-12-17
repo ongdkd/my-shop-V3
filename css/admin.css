@@ -1793,3 +1793,62 @@ html.no-faye #faye{display:none!important;}
 .wcard-linkbtn{display:inline-flex;align-items:center;justify-content:center;}
 .wh-more-ic{display:flex;justify-content:center;color:var(--primary);}
 .state-empty>.ui-ic{width:28px;height:28px;}
+
+/* ── คำสั่งซื้อ on phones: folded filters, pinned search, compact cards ── */
+/* Filters + round + money fold into one line on phones (desktop: always open, no line) */
+.ord-fold-sum{display:flex;align-items:center;gap:8px;min-height:48px;margin-bottom:10px;padding:8px 14px;border:1.5px solid var(--border);border-radius:var(--radius-md);background:var(--surface);cursor:pointer;list-style:none;font-size:.84rem;color:var(--text-2);}
+.ord-fold-sum::-webkit-details-marker{display:none;}
+.ord-fold-what{flex:1 1 auto;min-width:0;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ord-fold-money{flex:none;font-weight:700;color:var(--primary);white-space:nowrap;}
+.ord-fold-sum>.ui-ic{flex:none;color:var(--text-3);}
+.ord-fold[open]>.ord-fold-sum{border-color:var(--primary);}
+@media(min-width:851px){.ord-fold-sum{display:none;}}
+@media(max-width:420px){.ord-fold-money{font-size:.78rem;}}
+
+/* Search (+ the one-round toolbar) pinned at the top while the list scrolls */
+.ord-stick{position:sticky;top:-24px;z-index:30;margin:-4px -20px 14px;padding:8px 20px;background:var(--surface);border-bottom:1.5px solid var(--border);}
+.ord-stick .search-row{width:100%;}
+.ord-stick .search-row input{flex:1;width:auto;min-width:0;}
+.ord-stick .otool-row{position:static;margin:8px 0 0;padding:0;border:0;}
+@media(max-width:850px){
+  .ord-stick{top:-12px;margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px;}
+  .ord-stick .search-row input{font-size:16px;} /* iPhone: no zoom-in on tap */
+}
+@media(max-width:560px){.ord-stick{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px;}}
+
+/* Card bottom: status on its own line · small buttons · ⋯ · one big main action, same place on every card */
+.ocard-ship{flex-direction:column;align-items:stretch;gap:8px;}
+.ocard-ship-info{flex:none;}
+.ocard-acts{display:flex;gap:8px;}
+.ocard-acts>.btn{flex:1 1 0;min-width:0;justify-content:center;padding-left:6px;padding-right:6px;white-space:nowrap;}
+.ocard-acts>.ocard-more{flex:0 0 44px;padding:0;}
+.ocard-main{width:100%;justify-content:center;min-height:44px;}
+.wh-more-item.danger{color:var(--danger,#D93025);border-color:rgba(255,71,87,.3);}
+.wh-more-item.danger small{color:var(--text-2);}
+
+/* Product tags on one line that swipes sideways, the payment badge beside them */
+.oitem-info{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px;}
+.oitem-info>*{flex:1 1 100%;}
+.oitem-info>.tag-minis{flex:1 1 0;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+.oitem-info>.tag-minis::-webkit-scrollbar{display:none;}
+.oitem-info>.tag-minis .tag-mini{flex:none;}
+.oitem-info>.tag-minis+.oitem-sub{flex:0 0 auto;}
+
+.section-card-header>div:empty{display:none;}
+/* Tick boxes: 44px to tap, same look */
+.osel-hit{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin:-10px -8px -10px -10px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.olist:not(.selecting) .osel-hit{display:none;}
+
+/* Tracking number + camera */
+.trk-row{display:flex;gap:8px;align-items:stretch;}
+.trk-row>input{flex:1;min-width:0;}
+.trk-row>.trk-scan{height:auto;min-height:44px;display:inline-flex;align-items:center;justify-content:center;color:var(--primary);}
+
+/* Product summary: four numbers in one row on phones */
+@media(max-width:560px){
+  .isum-row{padding:10px;gap:6px;}
+  .isum-nums{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;}
+  .isum-num{padding:4px 6px;}
+  .isum-num-l{font-size:.62rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .isum-num-v{font-size:.82rem;}
+}
