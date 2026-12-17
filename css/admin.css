@@ -1725,3 +1725,7 @@ html.no-faye #faye{display:none!important;}
 .set-auto-name{font-weight:600;font-size:0.92rem;color:var(--text);}
 .set-pill{flex:none;font-size:0.72rem;font-weight:700;padding:2px 10px;border-radius:999px;}
 .set-pill.ok{background:#E7F7EF;color:#1B7A4B;}.set-pill.bad{background:#FFF1E6;color:#A5520F;}.set-pill.unk{background:var(--surface-2);color:var(--text-3);}
+/* Round edit form: optional closing date + clear button */
+.ep-closes{display:flex;gap:8px;align-items:center;}
+.ep-closes .bcard-input{flex:1;min-width:0;}
+.ep-closes-clear{flex:none;}

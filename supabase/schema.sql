@@ -34,6 +34,11 @@ alter table public.order_lists
 alter table public.order_lists
   add column if not exists gift_mode text not null default 'all';
 
+-- Closing date and time shown on the round's card (optional, display only: rounds are
+-- still closed by hand). Null = no date.
+alter table public.order_lists
+  add column if not exists closes_at timestamptz;
+
 -- ── Products (was the Products sheet in each shop spreadsheet) ─
 create table if not exists public.products (
   id         uuid primary key default gen_random_uuid(),

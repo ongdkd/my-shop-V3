@@ -2220,6 +2220,14 @@ function buildGiftEditor(item) {
   };
 }
 
+// A round's closing date in Thailand time for <input type="datetime-local"> ('YYYY-MM-DDTHH:mm'),
+// whatever time zone this device is set to; and back to a full time with the +07:00 offset
+function bkkLocal(iso) {
+  var t = Date.parse(iso || '');
+  return isNaN(t) ? '' : new Date(t + 7 * 3600000).toISOString().slice(0, 16);
+}
+function bkkIso(local) { return local ? local + ':00+07:00' : ''; }
+
 function editOrderListRow(item) {
   // Same language as the product editors:
   //   [ wide cover photo — tap to change ]
@@ -2250,6 +2258,20 @@ function editOrderListRow(item) {
   form.appendChild(nameField);
   form.appendChild(fkField('คำอธิบาย', fkInput('mDesc', 'text', item.desc || '', 'เช่น รับถึงวันศุกร์นี้ค่ะ'), 'mDesc'));
 
+  // Optional closing date: shown on the round's card only; the round is still closed by hand
+  var closesWas = bkkLocal(item.closesAt);
+  var closesIn = fkInput('mCloses', 'datetime-local', closesWas);
+  var closesRow = div('ep-closes'); closesRow.appendChild(closesIn);
+  var closesClear = document.createElement('button'); closesClear.type = 'button'; closesClear.className = 'btn-ghost ep-closes-clear'; closesClear.textContent = 'ล้าง';
+  closesClear.onclick = function() { closesIn.value = ''; };
+  closesRow.appendChild(closesClear);
+  var closesField = fkField('วันปิดรับ (ไม่บังคับ)', closesRow, 'mCloses');
+  closesField.appendChild(div('ep-hint', item.closesReady === false
+    ? 'ยังใช้ไม่ได้: ต้องรัน supabase/migrations/2026-12-18-round-close-date.sql ใน SQL Editor ก่อน'
+    : 'เวลาไทย · แสดงบนการ์ดในหน้าสั่งซื้อเท่านั้น ระบบไม่ปิดรับให้อัตโนมัติ'));
+  if (item.closesReady === false) { closesIn.disabled = true; closesClear.disabled = true; }
+  form.appendChild(closesField);
+
   // Free gifts by spend
   var gifts = buildGiftEditor(item);
   form.appendChild(gifts.el);
@@ -2260,6 +2282,8 @@ function editOrderListRow(item) {
     var newName = canRename ? el('mName').value.trim() : null;
     if (canRename && !newName) { toast('กรุณากรอกชื่อรายการ', 'error'); el('mName').focus(); return; }
     var d = el('mDesc').value;
+    var closesNow = el('mCloses').value;
+    var closes = closesNow === closesWas ? undefined : bkkIso(closesNow); // sent only when changed
     var saveBtn = el('modalSave'); saveBtn.disabled = true; saveBtn.textContent = 'กำลังบันทึก...';
     resolveImage('mImage', function(imgUrl) {
       var finalImage = imgUrl || item.image || '';
@@ -2271,7 +2295,9 @@ function editOrderListRow(item) {
             for (var i = 0; i < allLists.length; i++) {
               if (allLists[i].rowIndex === item.rowIndex) {
                 if (newName !== null) allLists[i].name = newName;
-                allLists[i].desc = d; allLists[i].image = finalImage; break;
+                allLists[i].desc = d; allLists[i].image = finalImage;
+                if (closes !== undefined) allLists[i].closesAt = closes;
+                break;
               }
             }
             var finish = function(msg, type) { closeModal(); toast(msg, type || 'success'); renderOrderLists(); };
@@ -2285,7 +2311,7 @@ function editOrderListRow(item) {
               .adminSaveListGifts(item.rowIndex, gifts.rules(), gifts.mode());
           } else { toast(res.message || 'เกิดข้อผิดพลาด', 'error'); }
         } catch(e) { toast('เกิดข้อผิดพลาด', 'error'); }
-      }).adminUpdateOrderListRow(item.rowIndex, d, finalImage, newName);
+      }).adminUpdateOrderListRow(item.rowIndex, d, finalImage, newName, closes);
     });
   }, 'บันทึก');
   el('modal').classList.add('open');
