@@ -24,6 +24,11 @@ google.script.run.withSuccessHandler(function(email) {
   if (pic) pic.textContent = (email || _au || '?').charAt(0).toUpperCase();
 }).getAdminEmail();
 
+// Faye flirts with the owner only; staff get the professional version (js/faye-voice.js)
+google.script.run.withSuccessHandler(function(owner) {
+  if (window.FayeVoice) FayeVoice.setStaff(!owner);
+}).isShopOwner();
+
 // Install the admin page as an app. Chrome/Edge offer a real install prompt; iPhone
 // Safari has none, so the button shows the steps instead. Hidden once running as the app.
 (function() {
@@ -537,7 +542,7 @@ function fayeSuggest() {
       fayeYou(s[0]);
       if (!shortcut) return fayeRun(s[1]);
       // A screen's own button: say so, close the panel so the form isn't hidden, then open it
-      fayeSays('จัดให้ครับบอส');
+      fayeSays('จัดให้ครับ');
       fayeHelp.open = false;
       setTimeout(s[1], 120);
     });
@@ -810,9 +815,9 @@ el('fayeAsk').addEventListener('submit', function(e) {
   var tips = (FAYE_TIPS[currentPanel] || []).concat(FAYE_TIPS.common);
   google.script.run.withSuccessHandler(function(r) {
     var res = {}; try { res = JSON.parse(r); } catch (x) {}
-    if (res.status !== 'Success') return fayeDo('oops'), fayeTell(res.message || 'ขอโทษนะบอส ตอนนี้หัวผมตื้อไปแป๊บ… ลองถามใหม่อีกทีนะ');
+    if (res.status !== 'Success') return fayeDo('oops'), fayeTell(res.message || 'ขอโทษครับ ตอนนี้หัวผมตื้อไปแป๊บ… ลองถามใหม่อีกทีนะ');
     fayeRun(res.action || {});
-  }).withFailureHandler(function() { fayeDo('oops'); fayeTell('ขอโทษนะบอส ตอนนี้หัวผมตื้อไปแป๊บ… ลองถามใหม่อีกทีนะ'); })
+  }).withFailureHandler(function() { fayeDo('oops'); fayeTell('ขอโทษครับ ตอนนี้หัวผมตื้อไปแป๊บ… ลองถามใหม่อีกทีนะ'); })
     .adminFayeAsk(text, { panels: fayePanels(), tips: tips, history: history });
 });
 function fayeMenuLabel(id, text) { el(id).querySelector('.faye-lbl').textContent = fayeN(text); }

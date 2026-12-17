@@ -151,4 +151,15 @@ let prev = ''; for (let i = 0; i < 30; i++) { const l = V.line('wake'); assert.n
 assert.equal(V.line('event', 'nope'), '');
 assert.deepEqual(V.tap(1), { text: V.TAPS[0][0], anim: V.TAPS[0][1] });
 assert.equal(V.tap(99).text, V.TAPS[V.TAPS.length - 1][0]);       // more taps: stays at the last reaction
+// Staff mode: every owner-mode moment still has a line, and none of them flirt or say บอส
+V.setStaff(true);
+for (const k of ['order', 'slip', 'remaining', 'po_arrived', 'delivered']) assert.ok(V.line('event', k));
+for (const k of ['salesUp', 'salesZero', 'waitingMany', 'waitingNone', 'lowSome', 'lowNone', 'buyList']) assert.ok(V.line('quip', k));
+for (const h of [0, 5, 11, 14, 18, 22]) { assert.ok(V.line('greet', V.part(h))); assert.ok(V.line('time', V.part(h))); }
+for (const k of ['success', 'error']) assert.ok(V.line('toast', k));
+assert.equal(V.line('activity', 'tea'), '');                      // his flirty activity lines stay owner-only
+const staffText = JSON.stringify([V.STAFF, V.STAFF_TAPS]);
+assert.ok(!/บอส|คนเก่ง|หัวใจ|เขิน/.test(staffText), 'staff lines stay professional');
+assert.equal(V.tap(1).text, V.STAFF_TAPS[0][0]);
+V.setStaff(false);
 console.log('check-faye: ok');

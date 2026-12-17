@@ -276,7 +276,7 @@ const loadOn = (page, faye) => {
   return out;
 };
 const today = loadOn('admin.html', {});
-assert.ok(/faye\/faye\.js\?v=[^"]+"><\/script><script src="js\/faye-brain\.js\?v=20261122r"><\/script><script src="js\/faye-voice\.js\?v=xmas-special-1"/.test(today.wrote) && !today.cls.length, 'default: admin gets his three scripts as before');
+assert.ok(/faye\/faye\.js\?v=[^"]+"><\/script><script src="js\/faye-brain\.js\?v=20261122r"><\/script><script src="js\/faye-voice\.js\?v=20261217c"/.test(today.wrote) && !today.cls.length, 'default: admin gets his three scripts as before');
 for (const p of ['index.html', 'status.html', 'pos.html']) { const o = loadOn(p, {}); assert.ok(o.cls.includes('no-faye') && !o.wrote && !o.added.length, 'default: nothing of Faye on ' + p); }
 assert.ok(loadOn('admin.html', { on: false }).cls.includes('no-faye') && !loadOn('admin.html', { on: false }).wrote, 'all off: not even on admin');
 assert.ok(loadOn('admin.html', { onAdmin: false }).cls.includes('no-faye'));

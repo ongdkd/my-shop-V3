@@ -10,7 +10,7 @@
   if (!f || !key || !f.on || !f[key]) { document.documentElement.classList.add('no-faye'); return; }
   var FAYE = 'faye/faye.js?v=20261217a';
   if (page === 'admin') {
-    document.write('<script src="' + FAYE + '"><\/script><script src="js/faye-brain.js?v=20261122r"><\/script><script src="js/faye-voice.js?v=xmas-special-1"><\/script>');
+    document.write('<script src="' + FAYE + '"><\/script><script src="js/faye-brain.js?v=20261122r"><\/script><script src="js/faye-voice.js?v=20261217c"><\/script>');
     return;
   }
 

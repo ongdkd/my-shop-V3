@@ -100,6 +100,69 @@
     },
   };
 
+  // Staff (any login that isn't the shop owner): professional, dry office humour, no flirting.
+  // Only these pools are used in staff mode; a missing one means he stays quiet.
+  var STAFF = {
+    time: {
+      morning: ['อรุณสวัสดิ์ครับ เริ่มงานกันเลย กาแฟพร้อม ข้อมูลพร้อม', 'เช้านี้ออเดอร์รออยู่ครับ ผมเรียงไว้ให้แล้ว (ในใจ)', 'สวัสดีครับ วันนี้ขอให้ไม่มีสลิปเบลอนะครับ'],
+      noon: ['เที่ยงแล้วครับ พักกินข้าวก่อน ระบบไม่หนีไปไหน', 'ท้องร้องดังกว่าเสียงแจ้งเตือนแล้วครับ ไปพักเถอะ'],
+      afternoon: ['ช่วงบ่ายครับ ถ้าง่วง ผมแนะนำน้ำเย็นหนึ่งแก้วกับออเดอร์อีกสิบรายการ', 'บ่ายนี้ลุยต่อครับ มีอะไรถามผมได้'],
+      evening: ['เย็นแล้วครับ เคลียร์งานค้างก่อนกลับนะครับ', 'วันนี้ทำงานเยอะแล้วครับ ขอบคุณที่ช่วยร้านนะครับ'],
+      late: ['ดึกแล้วครับ งานด่วนจริงหรือแค่ทำเพลิน', 'ทำงานดึกแบบนี้ ผมขอบันทึกไว้ในใจว่าขยันมากครับ'],
+    },
+    panel: {
+      orderlists: ['ดูรอบไหนอยู่ครับ ถามยอดผมได้เลย'],
+      orders: ['ถามผมได้ครับว่ารอบไหนต้องสั่งอะไร', 'ออเดอร์เยอะ = ร้านขายดี = เรายิ้มได้ครับ'],
+      products: ['เช็คราคาให้ดีนะครับ ศูนย์หายไปตัวเดียว เรื่องใหญ่เลย'],
+      status: ['แพ็กของระวังด้วยนะครับ กล่องบุบ ลูกค้าก็บุบใจ'],
+      slips: ['เช็คยอดในสลิปให้ตรงนะครับ ผมช่วยดูอยู่'],
+      stock: ['ถามยอดคงคลังผมได้ครับ นับเร็วกว่าคนแน่นอน'],
+      restock: ['นับทีละชิ้นครับ ช้าแต่ชัวร์'],
+      history: ['ข้อมูลย้อนหลังอยู่ตรงนี้ครับ'],
+      po: ['ของจากจีนมาเมื่อไหร่ ผมก็อยากรู้เหมือนกันครับ'],
+      tags: ['แท็กครบ ค้นง่าย ชีวิตง่ายครับ'],
+    },
+    event: {
+      order: ['ออเดอร์ใหม่เข้ามาครับ', 'มีลูกค้าสั่งของครับ งานมาแล้ว'],
+      slip: ['มีสลิปเข้ามาครับ รบกวนตรวจด้วยนะครับ', 'สลิปมาแล้วครับ ยอดเงินคือความสุขของร้าน'],
+      remaining: ['ลูกค้าโอนส่วนที่เหลือแล้วครับ แพ็กได้เลย'],
+      po_arrived: ['ของถึงไทยแล้วครับ'],
+      delivered: ['ลูกค้าได้ของแล้วครับ ภารกิจสำเร็จ'],
+    },
+    toast: {
+      success: ['เรียบร้อยครับ', 'บันทึกแล้วครับ', 'เป๊ะครับ'],
+      error: ['มีอะไรผิดปกติครับ ลองอีกทีนะครับ', 'เน็ตงอแงครับ ไม่ใช่ความผิดคุณ (น่าจะ)'],
+    },
+    wake: ['อ้า ผมไม่ได้หลับนะครับ แค่ประหยัดพลังงาน', 'พร้อมทำงานครับ', 'กลับมาแล้วครับ มีงานอะไรครับ'],
+    greet: {
+      morning: ['อรุณสวัสดิ์ครับ วันนี้ให้ผมช่วยอะไรครับ'],
+      noon: ['สวัสดีครับ กินข้าวยังครับ มีอะไรให้ช่วยครับ'],
+      afternoon: ['สวัสดีครับ มีอะไรให้ช่วยครับ'],
+      evening: ['สวัสดีครับ ใกล้เลิกงานแล้ว มีอะไรให้ช่วยครับ'],
+      late: ['ดึกแล้วครับ มีอะไรด่วนให้ช่วยครับ'],
+    },
+    quip: {
+      salesUp: ['ยอดดีครับ ทีมเก่งมาก', 'ขายดีแบบนี้ ผมขอเครดิตนิดนึงนะครับ'],
+      salesZero: ['ยังเงียบอยู่ครับ ใจเย็น ๆ', 'ยังไม่มีครับ ลูกค้าอาจกำลังเลือกอยู่'],
+      waitingMany: ['ค้างอยู่พอสมควรครับ ค่อย ๆ เคลียร์', 'เยอะอยู่ครับ สู้ ๆ ผมเชียร์ (แบบมืออาชีพ)'],
+      waitingNone: ['ส่งครบแล้วครับ เยี่ยมมาก', 'ไม่มีค้างครับ พักได้ห้านาที'],
+      lowSome: ['ใกล้หมดแล้วครับ แจ้งเจ้าของร้านเติมของด้วยนะครับ'],
+      lowNone: ['ของยังพอครับ สบายใจได้'],
+      buyList: ['สรุปให้ตามนี้ครับ', 'นับให้แล้วครับ ถ้าผิด ผมรับผิดชอบครึ่งนึง'],
+    },
+  };
+  var STAFF_TAPS = [
+    ['ครับ? เรียกผมหรอครับ', 'poke'],
+    ['จิ้มอีกแล้ว มีงานด่วนหรอครับ', 'tickle'],
+    ['ผมทำงานอยู่นะครับ ไม่ใช่ปุ่มกด', 'annoyed'],
+    ['โอเคครับ รับทราบ ✌', 'peace'],
+    ['ถ้าจิ้มต่อ ผมจะบันทึกเป็นชั่วโมงทำงานนะครับ', 'hideFace'],
+    ['พอแล้วครับ ผมขอไปทำงานต่อ', 'annoyed'],
+  ];
+  var staff = false;
+  function setStaff(on) { staff = !!on; }
+  function pools(kind) { return staff ? STAFF[kind] : LINES[kind]; }
+
   // Tapping him quickly: each extra tap gets a stronger reaction.
   // [line, reaction animation]
   var TAPS = [
@@ -126,26 +189,28 @@
   }
   // line('event', 'order') → a line, or '' if there is none for that moment
   function line(kind, key) {
-    var pool = LINES[kind];
+    var pool = pools(kind);
     if (!pool) return '';
     if (Array.isArray(pool)) return pick(pool, kind);
     return pick(pool[key], kind + '.' + key);
   }
   function tap(count) {
-    var t = TAPS[Math.min(Math.max(count, 1), TAPS.length) - 1];
+    var taps = staff ? STAFF_TAPS : TAPS;
+    var t = taps[Math.min(Math.max(count, 1), taps.length) - 1];
     return { text: t[0], anim: t[1] };
   }
   // Something to say on his own: about what he's doing, the screen, or the time of day
   function idle(activity, panel, hour) {
     var options = [];
-    if (LINES.activity[activity]) options.push(['activity', activity], ['activity', activity]);
-    if (LINES.panel[panel]) options.push(['panel', panel]);
+    var p = staff ? STAFF : LINES;
+    if (p.activity && p.activity[activity]) options.push(['activity', activity], ['activity', activity]);
+    if (p.panel[panel]) options.push(['panel', panel]);
     options.push(['time', part(hour)]);
     var o = options[Math.floor(Math.random() * options.length)];
     return line(o[0], o[1]);
   }
 
-  var api = { LINES: LINES, TAPS: TAPS, line: line, tap: tap, idle: idle, part: part };
+  var api = { LINES: LINES, TAPS: TAPS, STAFF: STAFF, STAFF_TAPS: STAFF_TAPS, setStaff: setStaff, line: line, tap: tap, idle: idle, part: part };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FayeVoice = api;
 })(typeof window !== 'undefined' ? window : globalThis);

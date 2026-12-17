@@ -1130,6 +1130,17 @@
       } catch (e) { return err(e.message || e); }
     },
 
+    // true for the shop owner (admin_users), false for staff logins; owner if unsure
+    isShopOwner: async function () {
+      try {
+        var s = await getSession();
+        var email = s && s.user && s.user.email;
+        if (!email) return true;
+        var r = await sb.from('admin_users').select('email').eq('email', email.toLowerCase()).maybeSingle();
+        return r.error ? true : !!r.data;
+      } catch (e) { return true; }
+    },
+
     // ── Customer status page (public, by @name) ─────────────
     // Web orders, slips already sent, and imported old-sheet rows.
     customerLookup: async function (name) {
@@ -2784,10 +2795,10 @@
         var r = await sb.functions.invoke('faye-chat', { body: Object.assign({ text: String(text || '') }, ctx || {}) });
         if (r.error) {
           console.error('faye-chat', r.error.context && r.error.context.status, r.error);
-          return err('ขอโทษนะบอส ตอนนี้หัวผมตื้อไปแป๊บ… ลองถามใหม่อีกทีนะ');
+          return err('ขอโทษครับ ตอนนี้หัวผมตื้อไปแป๊บ… ลองถามใหม่อีกทีนะ');
         }
         var d = r.data || {};
-        if (!d.ok) return err(d.message || 'ขอโทษนะบอส ตอนนี้หัวผมตื้อไปแป๊บ… ลองถามใหม่อีกทีนะ');
+        if (!d.ok) return err(d.message || 'ขอโทษครับ ตอนนี้หัวผมตื้อไปแป๊บ… ลองถามใหม่อีกทีนะ');
         return ok({ action: d });
       } catch (e) { return e.__json || err(e.message || e); }
     },
