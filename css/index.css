@@ -83,6 +83,10 @@ th { background: var(--text); color: #fff; position: sticky; top: 0; text-align:
 td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .center-align { text-align: center; }
 .product-image { width: 60px; height: 60px; object-fit: cover; border-radius: var(--radius-sm); }
+/* Option picture swap (js/index.js showOptionPicture): dim while the next one loads */
+.product-image { transition: opacity 0.18s ease-out; }
+.product-image.is-swapping { opacity: 0.45; }
+@media (prefers-reduced-motion: reduce) { .product-image { transition: none; } }
 
 .deposit-toggle { display: flex; align-items: center; justify-content: space-between; background: var(--surface-2); border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 6px 10px; gap: 8px; }
 .deposit-toggle .dep-price { font-weight: 700; font-size: 0.9rem; color: var(--primary); }

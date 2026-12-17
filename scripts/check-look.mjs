@@ -25,4 +25,20 @@ assert.ok(index.includes(`data-opt="'+escapeHtml(opts[oi])+'"`), 'data-opt keeps
 assert.ok(index.includes("history.pushState({kagaRound:sheetId},'')"));
 assert.ok(index.includes("if(history.state&&history.state.kagaRound) try{history.back();}catch(e){}"));
 assert.ok(/addEventListener\('popstate'[\s\S]{0,200}confirmDiscardCart\(\)/.test(index), 'Back asks before dropping a cart');
+// Option pictures: matched by code, else by name; none → the product's own picture
+const pics = {};
+const grab = (name) => { const m = index.match(new RegExp('function ' + name + '\\([\\s\\S]*?\\n}\\n')); assert.ok(m, name); return m[0]; };
+vm.runInNewContext('function safeImg(u){return String(u);}' + grab('optLabel') + grab('optionImage') + 'function pictureFor(p,opt){return optionImage(p,opt)||p.image;}' +
+  'this.img = optionImage; this.pic = pictureFor;', pics);
+const P = { image: 'main.jpg', optionDetails: [
+  { code: '111', name: 'สีฟ้า', image: 'blue.jpg' },
+  { code: '222', name: 'สีชมพู', image: '' },
+  { code: '', name: 'Renamed', image: 'byname.jpg' }] };
+assert.equal(pics.img(P, 'สีฟ้า:111'), 'blue.jpg', 'by code');
+assert.equal(pics.img(P, 'ชื่อใหม่:111'), 'blue.jpg', 'code wins when the name changed');
+assert.equal(pics.img(P, 'Renamed'), 'byname.jpg', 'by name when there is no code');
+assert.equal(pics.pic(P, 'สีชมพู:222'), 'main.jpg', 'option without a picture: the product picture');
+assert.equal(pics.pic(P, null), 'main.jpg', 'nothing chosen');
+assert.equal(pics.pic({ image: 'x.jpg' }, 'A:1'), 'x.jpg', 'no option details');
+assert.ok(index.includes('image:safeImg(pictureFor(product,option))'), 'the cart keeps the option picture');
 console.log('check-look: ok');
