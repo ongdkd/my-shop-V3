@@ -5,7 +5,7 @@ function priceHtml(p){
   return '<s class="was-price">'+formatCurrency(Number(p.priceBefore)||0)+'</s><span class="sale-price">'+now+'</span><span class="sale-chip">'+escapeHtml(Discount.label(p))+'</span>';
 }
 
-var PLACEHOLDER = 'https://www.svgrepo.com/show/508699/landscape-placeholder.svg';
+var PLACEHOLDER = 'img/no-photo.svg';
 var products = [], cart = [], cartIdSeq = 0;
 var currentOrder = null, isSubmitted = false, summaryCache = null;
 var selectedSheetId = null, hubOrderLists = [];
@@ -89,6 +89,19 @@ function sid(id) { return String(id).replace(/[^a-zA-Z0-9_-]/g,'_'); }
 function optLabel(o){
   var s=String(o||''); var ci=s.indexOf(':');
   return ci===-1 ? s : s.slice(0,ci).trim();
+}
+// What a product's options all start with, up to a " - " ("ORV - อะคริลิค - ลายรวม",
+// "ORV - อะคริลิค - ลายA" → "ORV - อะคริลิค - "), so the buttons show just "ลายรวม" / "ลายA".
+// Display only: the order keeps the full option. '' when there's nothing to drop.
+function optSharedPrefix(labels){
+  if(labels.length<2) return '';
+  var p=labels[0];
+  for(var i=1;i<labels.length&&p;i++){var j=0;while(j<p.length&&p.charAt(j)===labels[i].charAt(j))j++;p=p.slice(0,j);}
+  var cut=p.lastIndexOf(' - ');
+  if(cut<0) return '';
+  p=p.slice(0,cut+3);
+  for(var k=0;k<labels.length;k++) if(!labels[k].slice(p.length).trim()) return '';
+  return p;
 }
 
 function cartTotal() { var s=0; for(var i=0;i<cart.length;i++) s+=cart[i].unitPrice*cart[i].qty; return s; }
@@ -479,14 +492,15 @@ function populateProductTable() {
     var s2=sid(p.id);
     var opts=Array.isArray(p.options)?p.options.filter(function(o){return o&&String(o).trim();}):[];
     var optHtml='';
+    var optNames=opts.map(optLabel),optCut=optSharedPrefix(optNames).length;
     if(opts.length>0){
       if(opts.length<5){
         var ch='';
-        for(var oi=0;oi<opts.length;oi++) ch+='<button type="button" class="option-chip" aria-pressed="false" data-psid="'+s2+'" data-opt="'+escapeHtml(opts[oi])+'">'+escapeHtml(optLabel(opts[oi]))+'</button>';
+        for(var oi=0;oi<opts.length;oi++) ch+='<button type="button" class="option-chip" aria-pressed="false" data-psid="'+s2+'" data-opt="'+escapeHtml(opts[oi])+'" title="'+escapeHtml(optNames[oi])+'">'+escapeHtml(optNames[oi].slice(optCut))+'</button>';
         optHtml='<div class="options-wrapper"><div class="options-chips" id="popt-'+s2+'" role="group" aria-label="ตัวเลือกของ '+escapeHtml(p.name||'')+'">'+ch+'</div></div>';
       } else {
         var sel='<option value="">-- เลือกตัวเลือก --</option>';
-        for(var oi2=0;oi2<opts.length;oi2++) sel+='<option value="'+escapeHtml(opts[oi2])+'">'+escapeHtml(optLabel(opts[oi2]))+'</option>';
+        for(var oi2=0;oi2<opts.length;oi2++) sel+='<option value="'+escapeHtml(opts[oi2])+'">'+escapeHtml(optNames[oi2].slice(optCut))+'</option>';
         optHtml='<div class="options-wrapper"><select class="option-select" id="popt-'+s2+'" data-psid="'+s2+'" aria-label="เลือกตัวเลือกของ '+escapeHtml(p.name||'')+'">'+sel+'</select></div>';
       }
     }
@@ -724,7 +738,15 @@ function resetForm(){
   document.getElementById('summary').style.display='none';
   document.getElementById('confirmation').style.display='none';
   summaryCache=null;currentOrder=null;resetSubmitState();loadHubPage();
+  // Left the round with a button: drop its history step too, so Back then leaves as usual
+  if(history.state&&history.state.kagaRound) try{history.back();}catch(e){}
 }
+// Phone Back inside a round: back to the round list (asking first if the cart has items)
+window.addEventListener('popstate',function(e){
+  if(!selectedSheetId||(e.state&&e.state.kagaRound)) return;
+  if(!confirmDiscardCart()){try{history.pushState({kagaRound:selectedSheetId},'');}catch(x){}return;}
+  closeSideMenu();resetForm();
+});
 
 function handleSubmitOk(r){var res=JSON.parse(r);if(res.status==='Success'){onOrderSuccess(res.duplicate?null:(res.gifts||null));refreshListGifts();loadGiftBase();}else{resetSubmitState();showMessage(res.message,'error');}}
 // Gift stock changes with every order — reload the list rules quietly
@@ -1019,6 +1041,9 @@ function selectOrderList(sheetId){
   // Remember validated details so returning customers skip retyping
   try{localStorage.setItem('_custName',name);localStorage.setItem('_custPhone',phone);}catch(e){}
   selectedSheetId=sheetId;
+  // A history step for the round, so the phone's Back button returns to the round list
+  // instead of leaving the shop (see the popstate handler below)
+  if(!(history.state&&history.state.kagaRound)) try{history.pushState({kagaRound:sheetId},'');}catch(e){}
   var unames=document.querySelectorAll('.js-username'); for(var u=0;u<unames.length;u++) unames[u].textContent=name;
   document.getElementById('hubContainer').style.display='none';
   document.getElementById('orderContainer').style.display='';

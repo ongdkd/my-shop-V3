@@ -12,7 +12,7 @@ var _qtyProduct = null;
 var _qtyValue = 1;
 var _qtyOption = '';
 
-var PLACEHOLDER = 'https://www.svgrepo.com/show/508699/landscape-placeholder.svg';
+var PLACEHOLDER = 'img/no-photo.svg';
 
 // ══════════════════════════════════
 // ENTRY POINT (called by parent admin page)

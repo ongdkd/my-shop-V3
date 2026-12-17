@@ -12,7 +12,7 @@
   --surface-2: #FFF7FA;
   --text: #4A2E3D;
   --text-2: #8A6577;
-  --text-3: #BC9AAB;
+  --text-3: #946E80; /* 4.4:1 on white: hints and notes stay readable (was #BC9AAB, 2.5:1) */
   --border: #F7DCE8;
   --border-strong: #EFC6D8;
   --shadow-sm: 0 4px 14px rgba(228, 99, 155, 0.10);
@@ -30,13 +30,21 @@
   --heading: 'Mitr', var(--font);
 }
 
-html, body {
+/* The page's soft gradient: one fixed layer behind everything, drawn once. (A fixed
+   background on html/body made phones repaint the whole page on every scroll step.) */
+html { background: var(--bg); }
+body { background: transparent; }
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background:
     radial-gradient(620px 420px at 0% 0%, rgba(255, 182, 213, 0.55), transparent 70%),
     radial-gradient(520px 420px at 100% 15%, rgba(235, 205, 255, 0.45), transparent 70%),
     radial-gradient(700px 520px at 50% 105%, rgba(255, 210, 230, 0.65), transparent 70%),
     var(--bg);
-  background-attachment: fixed;
 }
 .container { background: transparent; }
 
@@ -171,3 +179,23 @@ th { background: var(--primary); }
 /* Order page: an open round's optional closing date on its card (js/index.js closesHtml) */
 .hub-card-closes{font-size:0.72rem;line-height:1.4;color:var(--text-2);margin:-2px 0 6px;}
 .hub-card-left{display:inline-block;margin-left:2px;padding:0 7px;border-radius:999px;background:var(--primary-light);color:var(--primary-dark);font-weight:600;white-space:nowrap;}
+
+/* Desktop: the cart button keeps a comfortable size instead of spanning the 1100px page */
+@media (min-width: 900px) {
+  #cartBarBtn, #bottomBar .gift-nudge { max-width: 520px; margin-left: auto; margin-right: auto; }
+}
+
+/* Smoother scrolling on phones: the frosted panels blur whatever is behind them, which the
+   phone has to redo while the page moves. On small screens they become near-solid instead
+   (almost the same look over the soft pink). */
+@media (max-width: 768px) {
+  .hub-topbar, .hub-inputs, .page-header, .st-glass {
+    background: rgba(255, 255, 255, 0.9);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* Scrolling inside the menu, the cart or a list stops at its end instead of moving the
+   page behind it */
+#sideMenu, .side-menu-list, #cartScroll, #cartItemsList, #hubPage, .table-container,
+#summaryContent, .ta-list, .st-slip { overscroll-behavior: contain; }
