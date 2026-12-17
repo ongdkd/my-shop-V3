@@ -90,6 +90,28 @@ function optLabel(o){
   var s=String(o||''); var ci=s.indexOf(':');
   return ci===-1 ? s : s.slice(0,ci).trim();
 }
+// The picture admin set for one option ("Name:code"), matched by code, else by name; '' = none
+function optionImage(p,opt){
+  if(!p||!opt||!Array.isArray(p.optionDetails)) return '';
+  var s=String(opt),ci=s.lastIndexOf(':'),code=ci===-1?'':s.slice(ci+1).trim(),name=optLabel(s),hit=null;
+  for(var i=0;i<p.optionDetails.length&&!hit;i++){var d=p.optionDetails[i]||{};if(code&&String(d.code||'').trim()===code)hit=d;}
+  for(var j=0;j<p.optionDetails.length&&!hit;j++){var e=p.optionDetails[j]||{};if(String(e.name||'').trim()===name)hit=e;}
+  return hit&&String(hit.image||'').trim()?safeImg(hit.image):'';
+}
+// What to show for a product: the chosen option's picture, else the product's own
+function pictureFor(p,opt){return optionImage(p,opt)||p.image;}
+// The card's picture follows the option being chosen (a quick fade; back to the product's
+// own picture when the option has none or is unselected)
+function showOptionPicture(p){
+  var box=document.getElementById('popt-'+sid(p.id)),row=box&&box.closest('tr'),img=row&&row.querySelector('.product-image');
+  if(!img) return;
+  var want=thumbImg(pictureFor(p,p.pendingOption),600);
+  if(img.getAttribute('src')===want) return;
+  img.classList.add('is-swapping');
+  var next=new Image();
+  next.onload=next.onerror=function(){if(img.getAttribute('data-want')!==want)return;img.src=want;img.classList.remove('is-swapping');};
+  img.setAttribute('data-want',want);next.src=want;
+}
 // What a product's options all start with, up to a " - " ("ORV - อะคริลิค - ลายรวม",
 // "ORV - อะคริลิค - ลายA" → "ORV - อะคริลิค - "), so the buttons show just "ลายรวม" / "ลายA".
 // Display only: the order keeps the full option. '' when there's nothing to drop.
@@ -322,7 +344,7 @@ function addToCart(productId) {
   var existing = null;
   for(var i=0;i<cart.length;i++) if(cart[i].productId===productId && cart[i].option===option && cart[i].isDeposit===isDeposit){existing=cart[i];break;}
   if (existing) { existing.qty+=1; }
-  else { cart.push({cartId:++cartIdSeq,productId:productId,name:product.name||'',image:safeImg(product.image),option:option,options:product.options||[],qty:1,unitPrice:unitPrice,fullPrice:product.price||0,depositPrice:product.deposit||0,isDeposit:isDeposit}); }
+  else { cart.push({cartId:++cartIdSeq,productId:productId,name:product.name||'',image:safeImg(pictureFor(product,option)),option:option,options:product.options||[],qty:1,unitPrice:unitPrice,fullPrice:product.price||0,depositPrice:product.deposit||0,isDeposit:isDeposit}); }
   var s3 = sid(productId);
   var selEl = document.getElementById('popt-'+s3);
   if (selEl) {
@@ -330,6 +352,7 @@ function addToCart(productId) {
     else { var chips=selEl.querySelectorAll('.option-chip'); for(var k=0;k<chips.length;k++) chips[k].classList.remove('selected'); }
   }
   product.pendingOption = null;
+  showOptionPicture(product);
   var btn = document.getElementById('cartBarBtn');
   btn.classList.remove('bounce'); setTimeout(function(){btn.classList.add('bounce');},10); setTimeout(function(){btn.classList.remove('bounce');},400);
   updateCartBadge();
@@ -589,8 +612,9 @@ function selectChip(s2,opt,el){
     if(c){var chips=c.querySelectorAll('.option-chip');for(var i=0;i<chips.length;i++){chips[i].classList.remove('selected');chips[i].setAttribute('aria-pressed','false');}}
     el.classList.add('selected');el.setAttribute('aria-pressed','true');
   }
+  showOptionPicture(p);
 }
-function setPendingOpt(s2,v){var p=findProductBySid(s2);if(p)p.pendingOption=v||null;}
+function setPendingOpt(s2,v){var p=findProductBySid(s2);if(p){p.pendingOption=v||null;showOptionPicture(p);}}
 // Deposit toggle: pressed → the add button charges the deposit instead of the full price
 function setPendingDep(s2,v){
   var p=findProductBySid(s2); if(!p) return;
@@ -689,7 +713,7 @@ function onOrderSuccess(gifted){
     var item=currentOrder.items[i], p=findProduct(item.id); if(!p) continue;
     var up=item.isDeposit?Number(p.deposit):Number(p.price), it=up*item.quantity;
     if(item.isDeposit) hasDeposit=true;
-    html+=buildItemHtml(p.image,p.name,item.selectedOption,item.quantity,up,it,item.isDeposit,p.price*item.quantity);
+    html+=buildItemHtml(pictureFor(p,item.selectedOption),p.name,item.selectedOption,item.quantity,up,it,item.isDeposit,p.price*item.quantity);
     total+=Number(it)||0; full+=(Number(p.price)||0)*item.quantity;
   }
   html+='</ul>';
