@@ -8392,6 +8392,26 @@ function photoNote(p) {
   return p.deleted ? ' · ลบรูปบน Cloudinary ' + p.deleted + ' รูป' : '';
 }
 
+// Line icons for the stock page (same stroke style as SVG_EDIT / SVG_TRASH); they take the text colour
+var WH_ICON_PATHS = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  checkAll: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',
+  close: '<path d="M18 6 6 18M6 6l12 12"/>',
+  more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  bulk: '<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>',
+  sweep: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/><path d="m3 3 18 18"/>',
+  trash: '<path d="M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  warn: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  done: '<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>'
+};
+function whIcon(name, size) {
+  size = size || 18;
+  return '<svg class="wh-ic" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + WH_ICON_PATHS[name] + '</svg>';
+}
+
 function renderStockPanel() {
   renderStockTopbar();
   el('content').innerHTML = ''; el('content').appendChild(makeSpinner());
@@ -8405,19 +8425,19 @@ function renderStockTopbar() {
   // above the list). Phones: one compact row with เพิ่ม · เลือกทั้งหมด · ⋯ (the others, labelled)
   el('topbar').classList.add('topbar-compact');
   var bar = el('topbarActions');
-  bar.appendChild(tbBtn('btn btn-primary btn-sm', '&#x2B;', 'เพิ่มสินค้า', 4, openCreateStockModal));
-  var bulk = tbBtn('btn btn-ghost btn-sm tb-desk', '&#x1F4CB;', 'เพิ่มหลาย', 1, openBulkStockModal);
+  bar.appendChild(tbBtn('btn btn-primary btn-sm', whIcon('plus'), 'เพิ่มสินค้า', 4, openCreateStockModal));
+  var bulk = tbBtn('btn btn-ghost btn-sm tb-desk', whIcon('bulk'), 'เพิ่มหลาย', 1, openBulkStockModal);
   bar.appendChild(bulk);
-  var refBtn = makeBtn('btn btn-ghost btn-sm tb-btn tb-icon tb-desk', '&#x21BB;', function() { loadStock(renderStockContent); });
+  var refBtn = makeBtn('btn btn-ghost btn-sm tb-btn tb-icon tb-desk', whIcon('refresh'), function() { loadStock(renderStockContent); });
   refBtn.type = 'button'; refBtn.title = 'รีเฟรช'; refBtn.setAttribute('aria-label', 'รีเฟรช');
   bar.appendChild(refBtn);
-  var sweep = makeBtn('btn btn-ghost btn-sm tb-btn tb-icon tb-desk', '&#x1F9F9;', openPhotoSweep);
+  var sweep = makeBtn('btn btn-ghost btn-sm tb-btn tb-icon tb-desk', whIcon('sweep'), openPhotoSweep);
   sweep.type = 'button'; sweep.title = 'ล้างรูปบน Cloudinary ที่ไม่ได้ใช้แล้ว'; sweep.setAttribute('aria-label', sweep.title);
   bar.appendChild(sweep);
   bar.appendChild(div('tb-spacer'));
-  var all = tbBtn('btn btn-ghost btn-sm', '&#x2611;', 'เลือกทั้งหมด', 3, whSelectAllImport);
+  var all = tbBtn('btn btn-ghost btn-sm', whIcon('checkAll'), 'เลือกทั้งหมด', 3, whSelectAllImport);
   all.id = 'whImpAllBtn'; bar.appendChild(all);
-  var more = makeBtn('btn btn-ghost btn-sm tb-btn tb-icon tb-more', '&#x22EF;', openStockMoreMenu);
+  var more = makeBtn('btn btn-ghost btn-sm tb-btn tb-icon tb-more', whIcon('more'), openStockMoreMenu);
   more.type = 'button'; more.title = 'เพิ่มเติม'; more.setAttribute('aria-label', 'เพิ่มเติม: เพิ่มหลาย รีเฟรช ล้างรูป');
   bar.appendChild(more);
 }
@@ -8425,9 +8445,9 @@ function renderStockTopbar() {
 function openStockMoreMenu() {
   var body = el('modalBody'); body.innerHTML = '';
   var box = div('wh-more');
-  [['&#x1F4CB;', 'เพิ่มหลายรายการ', 'วางรายการจากชีตหรือพิมพ์ทีละบรรทัด', openBulkStockModal],
-   ['&#x21BB;', 'รีเฟรช', 'โหลดคลังสินค้าใหม่', function() { loadStock(renderStockContent); }],
-   ['&#x1F9F9;', 'ล้างรูปที่ไม่ได้ใช้', 'ตรวจรูปบน Cloudinary ที่ไม่มีอะไรใช้แล้ว (ถามก่อนลบ)', openPhotoSweep]
+  [[whIcon('bulk', 22), 'เพิ่มหลายรายการ', 'วางรายการจากชีตหรือพิมพ์ทีละบรรทัด', openBulkStockModal],
+   [whIcon('refresh', 22), 'รีเฟรช', 'โหลดคลังสินค้าใหม่', function() { loadStock(renderStockContent); }],
+   [whIcon('sweep', 22), 'ล้างรูปที่ไม่ได้ใช้', 'ตรวจรูปบน Cloudinary ที่ไม่มีอะไรใช้แล้ว (ถามก่อนลบ)', openPhotoSweep]
   ].forEach(function(x) {
     var b = makeBtn('wh-more-item', '<span class="wh-more-ic" aria-hidden="true">' + x[0] + '</span><span><strong>' + x[1] + '</strong><small>' + x[2] + '</small></span>', function() { closeModal(); x[3](); });
     b.type = 'button'; box.appendChild(b);
@@ -8481,11 +8501,11 @@ function openPhotoSweep() {
   var body = el('modalBody'); body.innerHTML = '';
   body.appendChild(makeSpinner());
   body.appendChild(div('slip-meta', 'กำลังตรวจรูปทั้งหมดบน Cloudinary เทียบกับรูปที่ร้านใช้อยู่...'));
-  openModal('&#x1F9F9; ล้างรูปที่ไม่ได้ใช้', '', null);
+  openModal(whIcon('sweep', 20) + ' ล้างรูปที่ไม่ได้ใช้', '', null);
   apiCall('adminCloudinary', 'scan').then(function(res) {
     body.innerHTML = '';
     if (res.status !== 'Success') {
-      body.appendChild(div('state-empty', '&#x26A0;&#xFE0F; ' + escapeHtml(res.message || 'ตรวจไม่สำเร็จ')));
+      body.appendChild(div('state-empty', whIcon('warn') + ' ' + escapeHtml(res.message || 'ตรวจไม่สำเร็จ')));
       return;
     }
     var unused = res.unused || [], bytes = 0;
@@ -8494,7 +8514,7 @@ function openPhotoSweep() {
       var t = res.totals[cloud];
       body.appendChild(div('sweep-acct', '<strong>' + escapeHtml(cloud) + '</strong> · ทั้งหมด ' + t.all + ' รูป · ไม่ได้ใช้ ' + t.unused + ' รูป (' + mb(t.bytes) + ')'));
     });
-    if (!unused.length) { body.appendChild(div('state-empty', '&#x2728; ไม่มีรูปที่ไม่ได้ใช้')); return; }
+    if (!unused.length) { body.appendChild(div('state-empty', whIcon('done') + ' ไม่มีรูปที่ไม่ได้ใช้')); return; }
     body.appendChild(div('sweep-warn', '⚠️ รูปที่ไม่มีอะไรในเว็บนี้ใช้อยู่ จะถูกลบถาวร — ถ้าเคยใช้รูปเหล่านี้ที่อื่น (เช่น Google Sheet เก่า หรือโพสต์ที่ลิงก์รูปไว้) รูปที่นั่นจะหายด้วย'));
     var grid = div('sweep-grid');
     unused.slice(0, 60).forEach(function(u) {
@@ -8504,7 +8524,7 @@ function openPhotoSweep() {
     });
     body.appendChild(grid);
     if (unused.length > 60) body.appendChild(div('slip-meta', 'แสดง 60 จาก ' + unused.length + ' รูป'));
-    openModal('&#x1F9F9; ล้างรูปที่ไม่ได้ใช้', '', function() {
+    openModal(whIcon('sweep', 20) + ' ล้างรูปที่ไม่ได้ใช้', '', function() {
       askConfirm('ลบรูปที่ไม่ได้ใช้ ' + unused.length + ' รูป (' + mb(bytes) + ') ออกจาก Cloudinary ถาวร?', 'ลบรูป').then(function(ok) {
         if (!ok) return;
         el('modalSave').disabled = true; el('modalSave').textContent = 'กำลังลบ...';
@@ -8603,18 +8623,18 @@ function renderStockContent() {
   var sInp = document.createElement('input'); sInp.type = 'search'; sInp.id = 'whSearch';
   sInp.placeholder = 'ค้นหาชื่อหรือบาร์โค้ด…'; sInp.setAttribute('aria-label', 'ค้นหาสินค้าในคลัง'); sInp.value = stockSearchQuery;
   sInp.oninput = function() { stockSearchQuery = sInp.value.toLowerCase().trim(); renderStockCards(grid, stockSearchQuery); };
-  var scan = makeBtn('wh-scan', '&#x1F4F7;'); scan.type = 'button'; scan.title = 'สแกนบาร์โค้ด 1 ชิ้นเพื่อค้นหาและเลือกสินค้า'; scan.setAttribute('aria-label', 'สแกนบาร์โค้ดเพื่อค้นหาสินค้า');
+  var scan = makeBtn('wh-scan', whIcon('camera', 20)); scan.type = 'button'; scan.title = 'สแกนบาร์โค้ด 1 ชิ้นเพื่อค้นหาและเลือกสินค้า'; scan.setAttribute('aria-label', 'สแกนบาร์โค้ดเพื่อค้นหาสินค้า');
   scan.onclick = whScanOnce;
   sRow.appendChild(sInp); sRow.appendChild(scan);
   // Selection bar: shows once something is ticked, pinned with the search at the top (the
   // bottom of the screen is Faye's): what's picked, where it goes, นำเข้า; ลบ kept apart
   var sel = div('wh-selbar'); sel.id = 'whSelBar'; sel.hidden = true;
   var r1 = div('wh-selbar-row');
-  var clr = makeBtn('wh-sel-clear', '&#x2715;', function() { whPicked().forEach(whUnpick); whRerender(); });
+  var clr = makeBtn('wh-sel-clear', whIcon('close'), function() { whPicked().forEach(whUnpick); whRerender(); });
   clr.type = 'button'; clr.setAttribute('aria-label', 'ยกเลิกที่เลือกทั้งหมด'); clr.title = 'ยกเลิกที่เลือก';
   r1.appendChild(clr);
   var cnt = div('wh-sel-count'); cnt.id = 'whSelCount'; cnt.setAttribute('aria-live', 'polite'); r1.appendChild(cnt);
-  var del = makeBtn('btn btn-ghost btn-sm wh-sel-del', '&#x1F5D1; <span class="tb-lb">ลบ</span>', whDeleteSelected);
+  var del = makeBtn('btn btn-ghost btn-sm wh-sel-del', whIcon('trash', 16) + '<span class="tb-lb">ลบ</span>', whDeleteSelected);
   del.type = 'button'; del.id = 'whDelSelBtn'; r1.appendChild(del);
   sel.appendChild(r1);
   var r2 = div('wh-selbar-row');
@@ -8664,7 +8684,7 @@ function refreshStockPushBar() {
   if (all) {
     var shown = whShownItems();
     var allOn = shown.length && shown.every(function(p) { return _stockSelected[p.rowIndex]; });
-    all.querySelector('.tb-ic').innerHTML = allOn ? '&#x2715;' : '&#x2611;';
+    all.querySelector('.tb-ic').innerHTML = whIcon(allOn ? 'close' : 'checkAll');
     all.querySelector('.tb-lb').textContent = allOn ? 'ไม่เลือก' : 'เลือกทั้งหมด';
     all.title = allOn ? 'ไม่เลือก' : 'เลือกทั้งหมด'; all.setAttribute('aria-label', all.title);
     all.disabled = !shown.length;
@@ -8757,7 +8777,7 @@ function renderStockCards(container, query) {
     // Order lists this item was imported into (where its จอง comes from)
     var nLinks = whLinkedLists(p).length;
     if (nLinks) {
-      var lb = makeBtn('btn-icon wcard-edit wcard-linkbtn', '&#x1F517;<span class="wcard-linkn">' + nLinks + '</span>'); lb.type = 'button';
+      var lb = makeBtn('btn-icon wcard-edit wcard-linkbtn', whIcon('link', 16) + '<span class="wcard-linkn">' + nLinks + '</span>'); lb.type = 'button';
       lb.setAttribute('data-act', 'links'); lb.title = 'อยู่ใน ' + nLinks + ' รายการสั่งซื้อ';
       lb.setAttribute('aria-label', 'ดูรายการสั่งซื้อที่มี ' + p.name + ' (' + nLinks + ')');
       foot.appendChild(lb);
