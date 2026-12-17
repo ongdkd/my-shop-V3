@@ -347,6 +347,7 @@ button.option-chip{font-family:var(--font);font-size:0.8rem;display:inline-flex;
 .hub-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .hub-field-label { font-size: 0.78rem; font-weight: 600; color: var(--text-2); }
 .hub-hint { font-size: 0.76rem; color: var(--text-3); line-height: 1.4; }
+.hub-hint.is-error { color: var(--error); font-weight: 600; }
 .hub-subtitle { text-wrap: pretty; }
 
 /* Who is ordering: shown in the side menu and the cart instead of the header */
