@@ -29,7 +29,7 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-<link rel="stylesheet" href="css/admin.css?v=20261218g">
+<link rel="stylesheet" href="css/admin.css?v=20261218h">
 <link rel="stylesheet" href="css/profile.css?v=20261216a">
 <!-- preload: written by scripts/preload.mjs -->
 <link rel="preconnect" href="https://hbboruauvxywsklffmhn.supabase.co" crossorigin>
@@ -38,6 +38,7 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
 <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous">
 <link rel="preload" as="script" href="js/config.js?v=20261215k">
 <link rel="preload" as="script" href="js/api.js?v=20261218d">
+<link rel="preload" as="script" href="js/icons.js?v=20261218h">
 <link rel="preload" as="script" href="js/couriers.js?v=20261031a">
 <link rel="preload" as="script" href="js/thai-address.js?v=20261031c">
 <link rel="preload" as="script" href="js/tags.js?v=20261113a">
@@ -46,10 +47,10 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
 <link rel="preload" as="script" href="js/discount.js?v=20261122p">
 <link rel="preload" as="script" href="js/paid.js?v=20261210b">
 <link rel="preload" as="script" href="js/barcode-scan.js?v=20261102a">
-<link rel="preload" as="script" href="js/packing.js?v=20261214a">
-<link rel="preload" as="script" href="js/admin.js?v=20261218g">
-<link rel="preload" as="script" href="js/settings.js?v=20261217b">
-<link rel="preload" as="script" href="js/profile.js?v=20261216a">
+<link rel="preload" as="script" href="js/packing.js?v=20261218h">
+<link rel="preload" as="script" href="js/admin.js?v=20261218h">
+<link rel="preload" as="script" href="js/settings.js?v=20261218h">
+<link rel="preload" as="script" href="js/profile.js?v=20261218h">
 <!-- /preload -->
 </head>
 <body>
@@ -137,10 +138,10 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
       </button>
 
       <button id="installBtn" class="logout-btn install-btn" type="button" style="display:none">
-        📲 ติดตั้งแอป
+        <i data-icon="phone"></i> ติดตั้งแอป
       </button>
       <button id="logoutBtn" class="logout-btn">
-        🚪 ออกจากระบบ
+        <i data-icon="logout"></i> ออกจากระบบ
       </button>
     </div>
   </aside>
@@ -190,11 +191,11 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
           <button class="faye-menu-item faye-back" type="button" id="fayeBack" hidden><span class="faye-ico">‹</span><span class="faye-lbl">กลับเมนูหลัก</span></button>
           <!-- Main menu -->
           <div class="faye-view" data-view="main">
-            <button class="faye-menu-item" type="button" data-open="news"><span class="faye-ico">🔔</span><span class="faye-lbl">มีอะไรใหม่</span><span class="faye-count" id="fayeNewsCount" hidden></span><span class="faye-chev">›</span></button>
-            <button class="faye-menu-item" type="button" data-open="find"><span class="faye-ico">🔍</span><span class="faye-lbl">ค้นหาออเดอร์</span><span class="faye-chev">›</span></button>
-            <button class="faye-menu-item" type="button" data-open="go"><span class="faye-ico">🧭</span><span class="faye-lbl">ไปหน้าอื่น</span><span class="faye-chev">›</span></button>
-            <button class="faye-menu-item" type="button" data-open="tips"><span class="faye-ico">💡</span><span class="faye-lbl">ถามเรื่องหน้านี้</span><span class="faye-chev">›</span></button>
-            <button class="faye-menu-item" type="button" data-open="settings"><span class="faye-ico">⚙️</span><span class="faye-lbl">ตั้งค่า Faye</span><span class="faye-chev">›</span></button>
+            <button class="faye-menu-item" type="button" data-open="news"><span class="faye-ico"><i data-icon="bell"></i></span><span class="faye-lbl">มีอะไรใหม่</span><span class="faye-count" id="fayeNewsCount" hidden></span><span class="faye-chev">›</span></button>
+            <button class="faye-menu-item" type="button" data-open="find"><span class="faye-ico"><i data-icon="search"></i></span><span class="faye-lbl">ค้นหาออเดอร์</span><span class="faye-chev">›</span></button>
+            <button class="faye-menu-item" type="button" data-open="go"><span class="faye-ico"><i data-icon="compass"></i></span><span class="faye-lbl">ไปหน้าอื่น</span><span class="faye-chev">›</span></button>
+            <button class="faye-menu-item" type="button" data-open="tips"><span class="faye-ico"><i data-icon="idea"></i></span><span class="faye-lbl">ถามเรื่องหน้านี้</span><span class="faye-chev">›</span></button>
+            <button class="faye-menu-item" type="button" data-open="settings"><span class="faye-ico"><i data-icon="settings"></i></span><span class="faye-lbl">ตั้งค่า Faye</span><span class="faye-chev">›</span></button>
           </div>
           <!-- Sub-menus -->
           <div class="faye-view" data-view="news" hidden><div class="faye-news" id="fayeNews"></div></div>
@@ -207,8 +208,8 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
           <div class="faye-view" data-view="go" hidden><div class="faye-go" id="fayeGo"></div></div>
           <div class="faye-view" data-view="tips" hidden><div class="faye-topics" id="fayeTopics" aria-label="คำถามที่เลือกได้"></div></div>
           <div class="faye-view" data-view="settings" hidden>
-            <button class="faye-menu-item" type="button" id="fayeMini"><span class="faye-ico">🔎</span><span class="faye-lbl">ย่อ Faye</span></button>
-            <button class="faye-menu-item" type="button" id="fayePause" aria-pressed="false"><span class="faye-ico">⏸️</span><span class="faye-lbl">พักแอนิเมชัน</span></button>
+            <button class="faye-menu-item" type="button" id="fayeMini"><span class="faye-ico"><i data-icon="search"></i></span><span class="faye-lbl">ย่อ Faye</span></button>
+            <button class="faye-menu-item" type="button" id="fayePause" aria-pressed="false"><span class="faye-ico"><i data-icon="pause"></i></span><span class="faye-lbl">พักแอนิเมชัน</span></button>
             <button class="faye-menu-item" type="button" id="fayeHome"><span class="faye-ico">↘️</span><span class="faye-lbl">กลับมุมขวาล่าง</span></button>
           </div>
             </div>
@@ -222,6 +223,7 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous"></script>
 <script src="js/config.js?v=20261215k"></script>
 <script src="js/api.js?v=20261218d"></script>
+<script src="js/icons.js?v=20261218h"></script>
 <script>
 // Guard: must be signed in to view the admin panel; POS staff only have POS
 if (window.__sb) {
@@ -243,9 +245,9 @@ if (window.__sb) {
 <script src="js/discount.js?v=20261122p"></script>
 <script src="js/paid.js?v=20261210b"></script>
 <script src="js/barcode-scan.js?v=20261102a"></script>
-<script src="js/packing.js?v=20261214a"></script>
-<script src="js/admin.js?v=20261218g"></script>
-<script src="js/settings.js?v=20261217b"></script>
-<script src="js/profile.js?v=20261216a"></script>
+<script src="js/packing.js?v=20261218h"></script>
+<script src="js/admin.js?v=20261218h"></script>
+<script src="js/settings.js?v=20261218h"></script>
+<script src="js/profile.js?v=20261218h"></script>
 </body>
 </html>

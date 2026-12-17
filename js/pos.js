@@ -115,14 +115,14 @@ function posMaySell(listId) { return !POS_ROUNDS || POS_ROUNDS.indexOf(listId) !
 // ── วิธีใช้: a short guide for staff, in the words of the buttons they'll see.
 // Opens by itself the first time a POS staff login uses POS on this device. ──
 var POS_GUIDE = [
-  ['🗂️', 'เลือกรอบ', 'หลังเข้าระบบ เลือกรอบที่จะขาย เห็นเฉพาะรอบที่แอดมินให้สิทธิ์ ปุ่ม ‹ มุมซ้ายบนพากลับมาหน้าเลือกรอบ'],
-  ['👆', 'เพิ่มสินค้าลงตะกร้า', 'แตะการ์ดสินค้า 1 ครั้ง = 1 ชิ้น ตัวเลขบนการ์ดคือจำนวนในตะกร้า แตะปุ่ม − บนการ์ดเพื่อลด สินค้าที่มีหลายแบบจะมีหน้าต่างให้เลือกแบบและจำนวนก่อน'],
-  ['🔍', 'หาสินค้าเร็ว ๆ', 'พิมพ์ชื่อในช่อง “ค้นหาสินค้า” หรือกด “สแกน” แล้วส่องบาร์โค้ดที่สินค้า ใช้เครื่องยิงบาร์โค้ดก็ได้ ยิงลงช่องค้นหาแล้วกด Enter สินค้าจะเข้าตะกร้าเลย'],
-  ['🛒', 'ตรวจตะกร้า', 'กด “ดูตะกร้าสินค้า” ด้านล่าง (จอใหญ่: ตะกร้าอยู่ด้านขวา) ดูรายการ แก้จำนวน หรือ “ล้างตะกร้า” ถ้าเริ่มใหม่ แล้วกด “ยืนยันและชำระเงิน”'],
-  ['💳', 'รับเงิน', 'ให้ลูกค้าสแกน QR บนจอเพื่อโอน หรือรับเงินสด: พิมพ์จำนวนที่รับมาในช่อง “รับเงินมา” ระบบบอกเงินทอนให้เอง'],
-  ['✅', 'บันทึกการขาย (สำคัญ)', 'ได้เงินครบแล้วกด “ชำระเงินแล้ว — บันทึกการขาย” ทุกครั้ง ยอดขายและสต็อกจะถูกบันทึกตอนนี้เท่านั้น ถ้าขึ้นว่าบันทึกไม่สำเร็จ กดใหม่ได้ ไม่บันทึกซ้ำ'],
-  ['📊', 'ดูยอดขาย', 'ปุ่ม “ยอดขาย” มุมขวาบน ดูยอดวันนี้และทุกบิลที่ขายในรอบนี้'],
-  ['👋', 'เลิกงาน', 'กด ‹ กลับไปหน้าเลือกรอบ แล้วกด “ออกจากระบบ” โดยเฉพาะถ้าใช้เครื่องร่วมกับคนอื่น'],
+  ['folder', 'เลือกรอบ', 'หลังเข้าระบบ เลือกรอบที่จะขาย เห็นเฉพาะรอบที่แอดมินให้สิทธิ์ ปุ่ม ‹ มุมซ้ายบนพากลับมาหน้าเลือกรอบ'],
+  ['plus', 'เพิ่มสินค้าลงตะกร้า', 'แตะการ์ดสินค้า 1 ครั้ง = 1 ชิ้น ตัวเลขบนการ์ดคือจำนวนในตะกร้า แตะปุ่ม − บนการ์ดเพื่อลด สินค้าที่มีหลายแบบจะมีหน้าต่างให้เลือกแบบและจำนวนก่อน'],
+  ['search', 'หาสินค้าเร็ว ๆ', 'พิมพ์ชื่อในช่อง “ค้นหาสินค้า” หรือกด “สแกน” แล้วส่องบาร์โค้ดที่สินค้า ใช้เครื่องยิงบาร์โค้ดก็ได้ ยิงลงช่องค้นหาแล้วกด Enter สินค้าจะเข้าตะกร้าเลย'],
+  ['cart', 'ตรวจตะกร้า', 'กด “ดูตะกร้าสินค้า” ด้านล่าง (จอใหญ่: ตะกร้าอยู่ด้านขวา) ดูรายการ แก้จำนวน หรือ “ล้างตะกร้า” ถ้าเริ่มใหม่ แล้วกด “ยืนยันและชำระเงิน”'],
+  ['card', 'รับเงิน', 'ให้ลูกค้าสแกน QR บนจอเพื่อโอน หรือรับเงินสด: พิมพ์จำนวนที่รับมาในช่อง “รับเงินมา” ระบบบอกเงินทอนให้เอง'],
+  ['done', 'บันทึกการขาย (สำคัญ)', 'ได้เงินครบแล้วกด “ชำระเงินแล้ว — บันทึกการขาย” ทุกครั้ง ยอดขายและสต็อกจะถูกบันทึกตอนนี้เท่านั้น ถ้าขึ้นว่าบันทึกไม่สำเร็จ กดใหม่ได้ ไม่บันทึกซ้ำ'],
+  ['chart', 'ดูยอดขาย', 'ปุ่ม “ยอดขาย” มุมขวาบน ดูยอดวันนี้และทุกบิลที่ขายในรอบนี้'],
+  ['logout', 'เลิกงาน', 'กด ‹ กลับไปหน้าเลือกรอบ แล้วกด “ออกจากระบบ” โดยเฉพาะถ้าใช้เครื่องร่วมกับคนอื่น'],
 ];
 var POS_GUIDE_TIPS = [
   'สินค้าที่ขึ้นว่า “หมด” ขายไม่ได้ ถ้าของมีจริงให้แจ้งแอดมินเติมสต็อก',
@@ -141,7 +141,7 @@ function openPosGuide() {
   var ol = document.createElement('ol'); ol.className = 'pos-guide-steps';
   POS_GUIDE.forEach(function(s, i) {
     var li = document.createElement('li');
-    var ic = document.createElement('span'); ic.className = 'pos-guide-ic'; ic.setAttribute('aria-hidden', 'true'); ic.textContent = s[0];
+    var ic = document.createElement('span'); ic.className = 'pos-guide-ic'; ic.setAttribute('aria-hidden', 'true'); ic.innerHTML = uiIcon(s[0]);
     var body = document.createElement('div');
     var t = document.createElement('b'); t.textContent = (i + 1) + '. ' + s[1];
     var d = document.createElement('p'); d.textContent = s[2];
@@ -150,7 +150,7 @@ function openPosGuide() {
   });
   card.appendChild(ol);
   var tips = document.createElement('div'); tips.className = 'pos-guide-tips';
-  var tt = document.createElement('b'); tt.textContent = '💡 ควรรู้'; tips.appendChild(tt);
+  var tt = document.createElement('b'); tt.innerHTML = uiIcon('idea') + ' ควรรู้'; tips.appendChild(tt);
   var ul = document.createElement('ul');
   POS_GUIDE_TIPS.forEach(function(t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
   tips.appendChild(ul); card.appendChild(tips);
@@ -211,7 +211,7 @@ function showRoundPicker() {
         (window.__sbSignOut ? window.__sbSignOut() : Promise.resolve()).then(go, go);
       };
     }
-    var help = document.createElement('button'); help.type = 'button'; help.className = 'pos-picker-out'; help.textContent = '❓ วิธีใช้ POS';
+    var help = document.createElement('button'); help.type = 'button'; help.className = 'pos-picker-out'; help.innerHTML = uiIcon('help') + ' วิธีใช้ POS';
     help.onclick = openPosGuide;
     foot.appendChild(help); foot.appendChild(out); card.appendChild(foot);
     box.appendChild(card);
@@ -262,7 +262,7 @@ function renderPosHistoryError(message) {
   if (!container) return;
   container.innerHTML = '';
   var empty = document.createElement('div'); empty.className = 'history-empty';
-  empty.innerHTML = '<div style="font-size:2rem;">⚠️</div>';
+  empty.innerHTML = '<div style="font-size:2rem;">' + uiIcon('warn') + '</div>';
   var text = document.createElement('div'); text.textContent = message;
   empty.appendChild(text); container.appendChild(empty);
 }
@@ -332,7 +332,7 @@ function renderPosHistory(data) {
 
   if (!sales.length) {
     var empty = document.createElement('div'); empty.className = 'history-empty';
-    empty.innerHTML = '<div style="font-size:2.2rem;">🧾</div><div>' + (isToday ? 'วันนี้ยังไม่มีการขายผ่าน POS' : 'ยังไม่มีประวัติการขายผ่าน POS') + '</div>';
+    empty.innerHTML = '<div style="font-size:2.2rem;">' + uiIcon('receipt') + '</div><div>' + (isToday ? 'วันนี้ยังไม่มีการขายผ่าน POS' : 'ยังไม่มีประวัติการขายผ่าน POS') + '</div>';
     container.appendChild(empty); return;
   }
 
@@ -912,7 +912,7 @@ function renderSummary() {
   itemsCard.className = 'sum-card';
   var itemTitle = document.createElement('div');
   itemTitle.className = 'sum-card-title';
-  itemTitle.textContent = '🛒 รายการสินค้า';
+  itemTitle.innerHTML = uiIcon('cart') + ' รายการสินค้า';
   itemsCard.appendChild(itemTitle);
 
   POS_CART.forEach(function(item, idx) {
@@ -1024,7 +1024,7 @@ function renderPayment() {
   // Cash helper: type or tap what the customer handed over, see the change.
   // Nothing here is saved — it is only a calculator for the seller.
   var cash = document.createElement('div'); cash.className = 'pay-cash-card';
-  var cashTitle = document.createElement('div'); cashTitle.className = 'pay-order-title'; cashTitle.textContent = '💵 รับเงินสด (คำนวณเงินทอน)';
+  var cashTitle = document.createElement('div'); cashTitle.className = 'pay-order-title'; cashTitle.innerHTML = uiIcon('coins') + ' รับเงินสด (คำนวณเงินทอน)';
   cash.appendChild(cashTitle);
   var cashIn = document.createElement('input');
   cashIn.type = 'number'; cashIn.inputMode = 'decimal'; cashIn.min = '0'; cashIn.className = 'pay-cash-input';
@@ -1091,7 +1091,7 @@ function renderPayment() {
   orderCard.className = 'pay-order-card';
   var orderTitle = document.createElement('div');
   orderTitle.className = 'pay-order-title';
-  orderTitle.textContent = '📦 รายการสั่งซื้อ';
+  orderTitle.innerHTML = uiIcon('box') + ' รายการสั่งซื้อ';
   orderCard.appendChild(orderTitle);
 
   POS_CART.forEach(function(item) {
@@ -1137,7 +1137,7 @@ function submitPosSale(btn) {
   });
   var originalHtml = btn.innerHTML;
   btn.disabled = true;
-  btn.innerHTML = '⏳ กำลังบันทึกการขาย...';
+  btn.innerHTML = uiIcon('clock') + ' กำลังบันทึกการขาย...';
   function restore() { btn.disabled = false; btn.innerHTML = originalHtml; }
 
   google.script.run.withSuccessHandler(function(r) {

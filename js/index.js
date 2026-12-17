@@ -650,10 +650,10 @@ function setFabVisible(v){document.getElementById('bottomBar').style.display=v?'
 
 function renderSummaryUI(cache) {
   var tq=0; for(var i=0;i<cache.items.length;i++) tq+=cache.items[i].quantity;
-  var m='<div class="summary-meta-chip">&#x1F464; '+escapeHtml(cache.customerName)+'</div>';
-  if(cache.customerPhone) m+='<div class="summary-meta-chip">&#x1F4DE; '+escapeHtml(cache.customerPhone)+'</div>';
-  m+='<div class="summary-meta-chip">&#x1F4E6; '+tq+' ชิ้น</div>';
-  if(cache.hasDeposit) m+='<div class="summary-meta-chip accent">&#x1F4B0; มีรายการ'+escapeHtml(depWord())+'</div>';
+  var m='<div class="summary-meta-chip">'+uiIcon('user')+' '+escapeHtml(cache.customerName)+'</div>';
+  if(cache.customerPhone) m+='<div class="summary-meta-chip">'+uiIcon('phone')+' '+escapeHtml(cache.customerPhone)+'</div>';
+  m+='<div class="summary-meta-chip">'+uiIcon('box')+' '+tq+' ชิ้น</div>';
+  if(cache.hasDeposit) m+='<div class="summary-meta-chip accent">'+uiIcon('coins')+' มีรายการ'+escapeHtml(depWord())+'</div>';
   document.getElementById('summaryMeta').innerHTML=m;
   var html='<ul style="list-style:none;padding:0;margin:0;">';
   for(var j=0;j<cache.items.length;j++){var it=cache.items[j];html+=buildItemHtml(it.image,it.name,it.selectedOption,it.quantity,it.unitPrice,it.total,it.isDeposit,it.fullPrice*it.quantity);}
@@ -703,10 +703,10 @@ function onOrderSuccess(gifted){
   setFabVisible(false);
   // Same look as the order summary: chips, items, the total bar and the full-price line
   var tq=0; currentOrder.items.forEach(function(x){tq+=Number(x.quantity)||0;});
-  var html='<div class="summary-meta receipt-meta"><div class="summary-meta-chip">&#x1F464; '+escapeHtml(currentOrder.customerName)+'</div>';
-  if(currentOrder.customerPhone) html+='<div class="summary-meta-chip">&#x1F4DE; '+escapeHtml(currentOrder.customerPhone)+'</div>';
-  html+='<div class="summary-meta-chip">&#x1F4E6; '+tq+' ชิ้น</div>';
-  if(currentOrder.hasDeposit) html+='<div class="summary-meta-chip accent">&#x1F4B0; มีรายการ'+escapeHtml(depWord())+'</div>';
+  var html='<div class="summary-meta receipt-meta"><div class="summary-meta-chip">'+uiIcon('user')+' '+escapeHtml(currentOrder.customerName)+'</div>';
+  if(currentOrder.customerPhone) html+='<div class="summary-meta-chip">'+uiIcon('phone')+' '+escapeHtml(currentOrder.customerPhone)+'</div>';
+  html+='<div class="summary-meta-chip">'+uiIcon('box')+' '+tq+' ชิ้น</div>';
+  if(currentOrder.hasDeposit) html+='<div class="summary-meta-chip accent">'+uiIcon('coins')+' มีรายการ'+escapeHtml(depWord())+'</div>';
   html+='</div><ul style="list-style:none;padding:0;margin:0;">';
   var total=0,full=0,hasDeposit=false;
   for(var i=0;i<currentOrder.items.length;i++){
@@ -823,10 +823,10 @@ function downloadReceipt() {
 
   if (typeof window.html2canvas !== 'function') {
     btn.disabled = true;
-    btn.textContent = '⏳ กำลังโหลดเครื่องมือสร้างรูป...';
+    btn.innerHTML = uiIcon('clock') + ' กำลังโหลดเครื่องมือสร้างรูป...';
     ensureHtml2Canvas().then(downloadReceipt).catch(function(err) {
       btn.disabled = false;
-      btn.textContent = 'ดาวน์โหลดใบยืนยันคำสั่งซื้อ';
+      btn.innerHTML = uiIcon('download') + ' ดาวน์โหลดใบยืนยันคำสั่งซื้อ';
       showMessage('ไม่สามารถโหลดเครื่องมือสร้างใบยืนยันคำสั่งซื้อได้', 'error');
       console.error(err);
     });
@@ -835,7 +835,7 @@ function downloadReceipt() {
  
   // Show generating state but keep button visible always
   btn.disabled = true;
-  btn.textContent = '⏳ กำลังสร้างรูป...';
+  btn.innerHTML = uiIcon('clock') + ' กำลังสร้างรูป...';
  
   // Expand list fully so html2canvas captures everything
   var om = list ? list.style.maxHeight  : null;
@@ -905,14 +905,14 @@ function downloadReceipt() {
  
       // Restore button
       btn.disabled = false;
-      btn.textContent = '⬇ ดาวน์โหลดใบยืนยันคำสั่งซื้อ';
+      btn.innerHTML = uiIcon('download') + ' ดาวน์โหลดใบยืนยันคำสั่งซื้อ';
     })
     .catch(function(err) {
       console.error('html2canvas error:', err);
       showMessage('สร้างรูปไม่สำเร็จ กรุณาแคปหน้าจอแทนนะคะ', 'error');
       if (list) { list.style.maxHeight = om; list.style.overflowY = oo; }
       btn.disabled = false;
-      btn.textContent = '⬇ ดาวน์โหลดใบยืนยันคำสั่งซื้อ';
+      btn.innerHTML = uiIcon('download') + ' ดาวน์โหลดใบยืนยันคำสั่งซื้อ';
     });
   }
  
@@ -1014,7 +1014,7 @@ function closesText(iso,now){
 function closesHtml(item,isOpen){
   var c=isOpen?closesText(item.closesAt):null;
   if(!c)return '';
-  return '<div class="hub-card-closes">&#x1F552; '+escapeHtml(c.when)+(c.left?' <span class="hub-card-left">'+escapeHtml(c.left)+'</span>':'')+'</div>';
+  return '<div class="hub-card-closes">'+uiIcon('clock')+' '+escapeHtml(c.when)+(c.left?' <span class="hub-card-left">'+escapeHtml(c.left)+'</span>':'')+'</div>';
 }
 
 function renderHubCards(lists,fromCache){

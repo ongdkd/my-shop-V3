@@ -35,11 +35,12 @@ if (/\.html$/.test(location.pathname) && !/^(localhost|127\.0\.0\.1)$/.test(loca
 <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous">
 <link rel="preload" as="script" href="js/config.js?v=20261215k">
 <link rel="preload" as="script" href="js/api.js?v=20261218d">
+<link rel="preload" as="script" href="js/icons.js?v=20261218h">
 <link rel="preload" as="script" href="js/faye-load.js?v=20261217c">
 <link rel="preload" as="script" href="js/barcode-scan.js?v=20261102a">
 <link rel="preload" as="script" href="js/discount.js?v=20261122p">
-<link rel="preload" as="script" href="js/pos.js?v=20261218d">
-<link rel="preload" as="script" href="js/profile.js?v=20261216a">
+<link rel="preload" as="script" href="js/pos.js?v=20261218h">
+<link rel="preload" as="script" href="js/profile.js?v=20261218h">
 <!-- /preload -->
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <script>
@@ -234,6 +235,7 @@ var POS_INIT_LIST_NAME = __posQuery.get('listName') || 'POS';
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous"></script>
 <script src="js/config.js?v=20261215k"></script>
 <script src="js/api.js?v=20261218d"></script>
+<script src="js/icons.js?v=20261218h"></script>
 <script src="js/faye-load.js?v=20261217c"></script>
 <script>
 // Guard: POS is admin-only — send signed-out visitors to the login page
@@ -246,8 +248,8 @@ if (window.__sb) {
 </script>
 <script src="js/barcode-scan.js?v=20261102a"></script>
 <script src="js/discount.js?v=20261122p"></script>
-<script src="js/pos.js?v=20261218d"></script>
-<script src="js/profile.js?v=20261216a"></script>
+<script src="js/pos.js?v=20261218h"></script>
+<script src="js/profile.js?v=20261218h"></script>
 
 </body>
 </html>

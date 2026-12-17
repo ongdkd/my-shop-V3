@@ -40,7 +40,7 @@
     c.id = 'set-' + section;
     var head = h('div', 'section-card-header');
     var t = h('div', 'section-card-title');
-    t.appendChild(document.createTextNode(icon + ' ' + title + ' '));
+    t.appendChild(addIcon(h('span', '', title + ' '), icon));
     t.appendChild(h('span', 'set-tier ' + TIER[tier], tier));
     head.appendChild(t);
     c.appendChild(head);
@@ -127,7 +127,7 @@
     show();
     var file = h('input');
     file.type = 'file'; file.accept = 'image/png,image/jpeg,image/webp'; file.hidden = true;
-    var up = makeBtn('btn btn-ghost btn-sm', '📷 อัปโหลดรูป'); up.type = 'button';
+    var up = makeBtn('btn btn-ghost btn-sm', uiIcon('camera') + ' อัปโหลดรูป'); up.type = 'button';
     var back = makeBtn('btn btn-ghost btn-sm', 'ใช้รูปเดิมของร้าน'); back.type = 'button';
     up.onclick = function () { file.click(); };
     back.onclick = function () { v[key] = d; show(); changed(); };
@@ -140,9 +140,9 @@
       rd.onload = function () {
         up.disabled = true; up.textContent = 'กำลังอัปโหลด...';
         shrinkPic(rd.result, f.type !== 'image/jpeg', function (small) {
-          if (!small) { up.disabled = false; up.textContent = '📷 อัปโหลดรูป'; toast('เปิดรูปนี้ไม่ได้ ลองรูปอื่น', 'error'); return; }
+          if (!small) { up.disabled = false; up.textContent = 'อัปโหลดรูป'; addIcon(up, 'camera'); toast('เปิดรูปนี้ไม่ได้ ลองรูปอื่น', 'error'); return; }
           apiCall('adminUploadImage', small).then(function (res) {
-            up.disabled = false; up.textContent = '📷 อัปโหลดรูป';
+            up.disabled = false; up.textContent = 'อัปโหลดรูป'; addIcon(up, 'camera');
             if (res.status !== 'Success' || !res.url) { toast(res.message || 'อัปโหลดไม่สำเร็จ', 'error'); return; }
             v[key] = res.url; show(); changed();
           });
@@ -159,7 +159,7 @@
   // ── 1. ข้อมูลร้าน ──
   function infoCard(start) {
     var v = JSON.parse(JSON.stringify(start));
-    var c = card('info', '🏪', 'ข้อมูลร้าน', 'Basic', 'ชื่อ โลโก้ และช่องทางติดต่อ ใช้กับหัวหน้าร้าน แท็บเบราว์เซอร์ ใบสรุปคำสั่งซื้อ ไอคอนบนหน้าจอโทรศัพท์ และหน้าเข้าสู่ระบบ',
+    var c = card('info', 'store', 'ข้อมูลร้าน', 'Basic', 'ชื่อ โลโก้ และช่องทางติดต่อ ใช้กับหัวหน้าร้าน แท็บเบราว์เซอร์ ใบสรุปคำสั่งซื้อ ไอคอนบนหน้าจอโทรศัพท์ และหน้าเข้าสู่ระบบ',
       function () { return v; }, function (now) { c.el.replaceWith(infoCard(now)); });
     var grid = h('div', 'set-grid');
     var pv = preview();
@@ -215,7 +215,7 @@
   }
   function themeCard(start) {
     var v = JSON.parse(JSON.stringify(start));
-    var c = card('theme', '🎨', 'สีและธีม', 'Basic', 'สีของหน้าสั่งซื้อ หน้าเช็คสถานะ และหน้าแอดมิน/POS ความโค้งของมุมและฟอนต์ใช้กับหน้าลูกค้า',
+    var c = card('theme', 'palette', 'สีและธีม', 'Basic', 'สีของหน้าสั่งซื้อ หน้าเช็คสถานะ และหน้าแอดมิน/POS ความโค้งของมุมและฟอนต์ใช้กับหน้าลูกค้า',
       function () { return v; }, function (now) { c.el.replaceWith(themeCard(now)); });
     var pv = preview();
 
@@ -302,7 +302,7 @@
           var t = R.themeVars(v, true), all = Object.assign({}, t.vars, t.shopVars);
           Object.keys(all).forEach(function (k) { stage.style.setProperty(k, all[k]); });
           warn.textContent = '';
-          R.themeWarnings(v).forEach(function (w) { warn.appendChild(h('p', '', '⚠️ ' + w)); });
+          R.themeWarnings(v).forEach(function (w) { warn.appendChild(addIcon(h('p', '', w), 'warn')); });
           warn.hidden = !warn.children.length;
         }
       };
@@ -315,7 +315,7 @@
   // ── 3. หน้าสั่งซื้อ ──
   function orderCard(start) {
     var v = JSON.parse(JSON.stringify(start));
-    var c = card('order', '🛒', 'หน้าสั่งซื้อ', 'Basic', 'ประกาศบนหน้าสั่งซื้อ ช่องที่ลูกค้าต้องกรอก ข้อความใต้ตะกร้า ราคาหยวน และสินค้าที่หมดแล้ว',
+    var c = card('order', 'cart', 'หน้าสั่งซื้อ', 'Basic', 'ประกาศบนหน้าสั่งซื้อ ช่องที่ลูกค้าต้องกรอก ข้อความใต้ตะกร้า ราคาหยวน และสินค้าที่หมดแล้ว',
       function () { return v; }, function (now) { c.el.replaceWith(orderCard(now)); });
     var bar = h('div', 'shop-announce');
     function draw() {
@@ -355,7 +355,7 @@
   // ── 4. หน้าสถานะลูกค้า ──
   function statusCard(start) {
     var v = JSON.parse(JSON.stringify(start));
-    var c = card('status', '📦', 'หน้าสถานะลูกค้า', 'Basic', 'แท็บบนหน้าเช็คสถานะ: เลือกแท็บที่แสดง เรียงลำดับ เปลี่ยนชื่อ และข้อความตอนแท็บว่าง',
+    var c = card('status', 'box', 'หน้าสถานะลูกค้า', 'Basic', 'แท็บบนหน้าเช็คสถานะ: เลือกแท็บที่แสดง เรียงลำดับ เปลี่ยนชื่อ และข้อความตอนแท็บว่าง',
       function () { return v; }, function (now) { c.el.replaceWith(statusCard(now)); });
     var list = keyed('tabs', h('div', 'set-field set-tabs'));
     function draw() {
@@ -392,7 +392,7 @@
   // ── 5. การชำระเงิน ──
   function paymentCard(start) {
     var v = JSON.parse(JSON.stringify(start));
-    var c = card('payment', '💳', 'การชำระเงิน', 'Basic', 'บัญชีรับโอน QR พร้อมเพย์ และข้อความวิธีชำระ ใช้กับหน้ายืนยันคำสั่งซื้อ หน้าส่งสลิป ใบสรุปคำสั่งซื้อ และหน้าจ่ายเงินของ POS',
+    var c = card('payment', 'card', 'การชำระเงิน', 'Basic', 'บัญชีรับโอน QR พร้อมเพย์ และข้อความวิธีชำระ ใช้กับหน้ายืนยันคำสั่งซื้อ หน้าส่งสลิป ใบสรุปคำสั่งซื้อ และหน้าจ่ายเงินของ POS',
       function () { return v; }, function (now) { c.el.replaceWith(paymentCard(now)); });
     var pv = h('div', 'set-pv-pay');
     function draw() {
@@ -439,7 +439,7 @@
   }
   function seasonCard(start) {
     var v = JSON.parse(JSON.stringify(start));
-    var c = card('season', '🎄', 'ธีมตามเทศกาล', 'Advanced', 'ธีมพิเศษบนหน้าสั่งซื้อ หน้าเช็คสถานะ และหน้าแอดมิน (ชุดของ Faye ด้วย) ตอนนี้มีคริสต์มาส',
+    var c = card('season', 'calendar', 'ธีมตามเทศกาล', 'Advanced', 'ธีมพิเศษบนหน้าสั่งซื้อ หน้าเช็คสถานะ และหน้าแอดมิน (ชุดของ Faye ด้วย) ตอนนี้มีคริสต์มาส',
       function () { return v; }, function (now) { c.el.replaceWith(seasonCard(now)); });
     var now = h('p', 'set-hint');
     function draw() {
@@ -459,7 +459,7 @@
     c.body.appendChild(grid);
     c.body.appendChild(check(v, 'xmasIntro', 'เปิดม่านต้อนรับครั้งแรกของปี (ลูกค้าเห็นครั้งเดียวต่อปี)'));
     c.body.appendChild(now);
-    var look = h('a', 'set-link', '👀 ดูตัวอย่างธีมคริสต์มาสบนหน้าร้าน (แท็บใหม่)');
+    var look = addIcon(h('a', 'set-link', 'ดูตัวอย่างธีมคริสต์มาสบนหน้าร้าน (แท็บใหม่)'), 'eye');
     look.href = 'index.html?theme=xmas&xmasIntro=1'; look.target = '_blank'; look.rel = 'noopener';
     c.body.appendChild(look);
     draw();
@@ -469,7 +469,7 @@
   // ── 7. ผู้ช่วย (Faye) ──
   function fayeCard(start) {
     var v = JSON.parse(JSON.stringify(start));
-    var c = card('faye', '🧑‍🎤', 'ผู้ช่วย (Faye)', 'Premium', 'ตัวการ์ตูนผู้ช่วยมุมจอ หน้าไหนที่ปิดไว้จะไม่โหลดตัวและรูปของเขาเลย แชทถามข้อมูลร้านมีในหน้าแอดมินเท่านั้น',
+    var c = card('faye', 'message', 'ผู้ช่วย (Faye)', 'Premium', 'ตัวการ์ตูนผู้ช่วยมุมจอ หน้าไหนที่ปิดไว้จะไม่โหลดตัวและรูปของเขาเลย แชทถามข้อมูลร้านมีในหน้าแอดมินเท่านั้น',
       function () { return v; }, function (now) { c.el.replaceWith(fayeCard(now)); });
     var pages = h('div', 'set-sub-box');
     function draw() {
@@ -508,7 +508,7 @@
     c.id = 'set-auto';
     var head = h('div', 'section-card-header');
     var t = h('div', 'section-card-title');
-    t.appendChild(document.createTextNode('⚙️ ระบบอัตโนมัติ '));
+    t.appendChild(addIcon(h('span', '', 'ระบบอัตโนมัติ '), 'settings'));
     t.appendChild(h('span', 'set-tier ' + TIER.Advanced, 'Advanced'));
     head.appendChild(t); c.appendChild(head);
     c.appendChild(h('p', 'set-desc', 'สถานะของระบบที่ต่อกับบริการภายนอก รหัสลับ (secret) อยู่ใน Supabase เท่านั้น หน้านี้บอกแค่ว่าตั้งแล้วหรือยัง'));
@@ -517,13 +517,13 @@
     c.appendChild(body);
     apiCall('adminAutomation').then(function (res) {
       body.textContent = '';
-      if (res.status !== 'Success') { body.appendChild(h('p', 'set-warn', '⚠️ ' + (res.message || 'โหลดไม่สำเร็จ'))); return; }
+      if (res.status !== 'Success') { body.appendChild(addIcon(h('p', 'set-warn', res.message || 'โหลดไม่สำเร็จ'), 'warn')); return; }
       var sec = res.secrets;
-      if (!sec) body.appendChild(h('p', 'set-warn', '⚠️ ยังเช็กรหัสลับไม่ได้: ต้อง deploy Edge Function “shop-status” ก่อน'));
+      if (!sec) body.appendChild(addIcon(h('p', 'set-warn', 'ยังเช็กรหัสลับไม่ได้: ต้อง deploy Edge Function “shop-status” ก่อน'), 'warn'));
       function row(icon, name, ok, lines, control) {
         var r = h('div', 'set-auto-row');
         var top = h('div', 'set-auto-top');
-        top.appendChild(h('span', 'set-auto-name', icon + ' ' + name));
+        top.appendChild(addIcon(h('span', 'set-auto-name', name), icon));
         top.appendChild(h('span', 'set-pill ' + (ok === true ? 'ok' : ok === false ? 'bad' : 'unk'), ok === true ? 'พร้อมใช้' : ok === false ? 'ยังไม่ได้ตั้งค่า' : 'ไม่ทราบ'));
         r.appendChild(top);
         lines.forEach(function (l) { if (l) r.appendChild(h('div', 'set-hint', l)); });
@@ -542,22 +542,22 @@
           toast(r.on ? 'เปิดตรวจสลิปอัตโนมัติแล้ว' : 'ปิดตรวจสลิปอัตโนมัติแล้ว — สลิปใหม่รอแอดมินตรวจเอง', 'success');
         });
       });
-      row('🧾', 'ตรวจสลิปอัตโนมัติ (SlipOK)', known('slip'),
+      row('receipt', 'ตรวจสลิปอัตโนมัติ (SlipOK)', known('slip'),
         ['ใช้ SLIPOK_API_KEY และ SLIPOK_BRANCH_ID', sec && !sec.slip && res.slipOn ? '⚠️ เปิดอยู่แต่ยังไม่มีรหัส สลิปจะตรวจไม่ผ่าน ต้องตรวจเอง' : ''], slip);
       // 2. Status sheet
       var L = res.sheetsLast, when = L && new Date(L.at).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-      row('📊', 'อัปเดตชีตสถานะ (Google Sheets)', known('sheets'), [
+      row('chart', 'อัปเดตชีตสถานะ (Google Sheets)', known('sheets'), [
         'ใช้ GOOGLE_SERVICE_ACCOUNT และ SHEETS_SYNC_KEY · ' + (res.sheet ? 'ผูกชีตแล้ว' : 'ยังไม่ได้ผูกชีต (ปุ่ม “อัปเดตชีตสถานะ” ในหน้าคำสั่งซื้อ)'),
         L ? 'ครั้งล่าสุด ' + when + (L.auto ? ' (อัตโนมัติ)' : ' (กดเอง)') + (L.error ? ' · ไม่สำเร็จ: ' + L.error : ' · สำเร็จ') : 'ยังไม่เคยอัปเดต',
         'อัปเดตอัตโนมัติทุก 15 นาทีด้วยตัวตั้งเวลาใน Supabase (เปิด/ปิดที่นั่น)'
       ]);
       // 3. iShip
-      row('📦', 'iShip (ใบปะหน้า / เรียกขนส่ง)', known('iship'), [
+      row('truck', 'iShip (ใบปะหน้า / เรียกขนส่ง)', known('iship'), [
         'ใช้ ISHIP_TOKEN · ' + (res.ishipSender ? 'ตั้งที่อยู่ผู้ส่งแล้ว' : 'ยังไม่ได้ตั้งที่อยู่ผู้ส่ง'),
         sec ? (sec.ishipHook ? 'รับสถานะพัสดุจาก iShip อัตโนมัติ (ISHIP_WEBHOOK_KEY) แล้ว' : 'ยังไม่ได้ตั้ง ISHIP_WEBHOOK_KEY: สถานะพัสดุจะไม่อัปเดตเอง') : ''
       ]);
       // 4. Faye's chat
-      row('💬', 'แชทกับผู้ช่วย (Gemini)', known('gemini'), ['ใช้ GEMINI_API_KEY (ตัวเดียวกับระบบจำสินค้าจากรูป)']);
+      row('message', 'แชทกับผู้ช่วย (Gemini)', known('gemini'), ['ใช้ GEMINI_API_KEY (ตัวเดียวกับระบบจำสินค้าจากรูป)']);
     });
     return c;
   }
@@ -573,7 +573,7 @@
       content.innerHTML = '';
       if (res.status !== 'Success') {
         var e = div('state-empty');
-        e.textContent = '⚠️ ' + (res.message || 'โหลดไม่สำเร็จ');
+        e.textContent = res.message || 'โหลดไม่สำเร็จ'; addIcon(e, 'warn');
         content.appendChild(e);
         return;
       }

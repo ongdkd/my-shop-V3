@@ -1787,11 +1787,9 @@ html.no-faye #faye{display:none!important;}
 @media(prefers-reduced-motion:reduce){.faye{transition:none;}}
 
 /* Stock page line icons (whIcon in js/admin.js) */
-.wh-ic{display:block;flex:none;}
 .tb-btn .tb-ic{display:inline-flex;}
 .wh-scan,.wh-sel-clear{display:inline-flex;align-items:center;justify-content:center;color:var(--primary);}
 .wh-sel-clear{color:var(--text-2);}
 .wcard-linkbtn{display:inline-flex;align-items:center;justify-content:center;}
 .wh-more-ic{display:flex;justify-content:center;color:var(--primary);}
-#modalTitle .wh-ic{display:inline-block;vertical-align:-3px;}
-.state-empty>.wh-ic{width:28px;height:28px;}
+.state-empty>.ui-ic{width:28px;height:28px;}

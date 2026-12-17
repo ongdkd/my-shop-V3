@@ -36,10 +36,11 @@ try{KagaShopPaint(JSON.parse(localStorage.getItem('kaga-shop')||'{}')||{});}catc
 <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous">
 <link rel="preload" as="script" href="js/config.js?v=20261215k">
 <link rel="preload" as="script" href="js/api.js?v=20261218d">
+<link rel="preload" as="script" href="js/icons.js?v=20261218h">
 <link rel="preload" as="script" href="js/faye-load.js?v=20261217c">
 <link rel="preload" as="script" href="js/tags.js?v=20261113a">
 <link rel="preload" as="script" href="js/discount.js?v=20261122p">
-<link rel="preload" as="script" href="js/index.js?v=20261218e">
+<link rel="preload" as="script" href="js/index.js?v=20261218h">
 <!-- /preload -->
 <script src="js/season.js?v=20261218f"></script>
 </head>
@@ -96,7 +97,7 @@ try{KagaShopPaint(JSON.parse(localStorage.getItem('kaga-shop')||'{}')||{});}catc
         </div>
       </div>
       <a class="hub-status-link menu-row" href="status.html">
-        <span class="mr-icon" aria-hidden="true">&#x1F4E6;</span>
+        <span class="mr-icon" aria-hidden="true"><i data-icon="box"></i></span>
         <span class="mr-text"><strong>เช็คสถานะ / แจ้งโอน</strong><small>ดูสถานะสินค้า เลขพัสดุ และส่งสลิปพร้อมที่อยู่</small></span>
         <span class="mr-chev" aria-hidden="true">&#x203A;</span>
       </a>
@@ -147,7 +148,7 @@ try{KagaShopPaint(JSON.parse(localStorage.getItem('kaga-shop')||'{}')||{});}catc
       <span>สั่งในชื่อ</span> <strong class="js-username" id="headerUsername">&#x2014;</strong>
     </div>
     <a class="side-menu-status" id="sideMenuStatus" href="status.html">
-      <span class="sms-icon" aria-hidden="true">&#x1F4E6;</span>
+      <span class="sms-icon" aria-hidden="true"><i data-icon="box"></i></span>
       <span><strong>เช็คสถานะ / แจ้งโอน</strong><small>ดูสถานะสินค้า เลขพัสดุ และส่งสลิป</small></span>
       <span class="sms-chev" aria-hidden="true">&#x203A;</span>
     </a>
@@ -201,12 +202,12 @@ try{KagaShopPaint(JSON.parse(localStorage.getItem('kaga-shop')||'{}')||{});}catc
 
     <div id="summary" style="display:none;">
       <div class="summary-header">
-        <div style="font-size:1.1rem;font-weight:700;color:var(--text);">&#x1F4CB; สรุปคำสั่งซื้อ</div>
+        <div style="font-size:1.1rem;font-weight:700;color:var(--text);"><i data-icon="clipboard"></i> สรุปคำสั่งซื้อ</div>
         <div id="summaryMeta" class="summary-meta"></div>
       </div>
       <div id="summaryContent" style="flex:1;overflow-y:auto;padding:4px 0;"></div>
       <div class="summary-total-bar">
-        <span class="summary-total-label">&#x1F4B3; ยอดรวมทั้งหมด</span>
+        <span class="summary-total-label"><i data-icon="card"></i> ยอดรวมทั้งหมด</span>
         <span id="totalPrice" class="summary-total-amount"></span>
       </div>
       <div class="full-line" id="summaryFullLine" hidden></div>
@@ -219,28 +220,28 @@ try{KagaShopPaint(JSON.parse(localStorage.getItem('kaga-shop')||'{}')||{});}catc
 
   <div id="confirmation" style="display:none;">
     <div class="confirmation-header">
-      <h2>&#x2705; ยืนยันคำสั่งซื้อแล้ว!</h2>
+      <h2><i data-icon="done"></i> ยืนยันคำสั่งซื้อแล้ว!</h2>
       <div class="ld-check" aria-hidden="true"><svg viewBox="0 0 52 52" width="72" height="72"><circle cx="26" cy="26" r="24" pathLength="100"/><path d="M15 27l7 7 15-16" pathLength="100"/></svg></div>
     </div>
     <div class="card" id="receipt">
-      <h3>&#x1F9FE; รายละเอียดการสั่งซื้อ</h3>
+      <h3><i data-icon="receipt"></i> รายละเอียดการสั่งซื้อ</h3>
       <div id="orderSummary" style="margin-top:10px;"></div>
       <div class="receipt-footer">
         <div class="summary-total-bar">
-          <span class="summary-total-label">&#x1F4B3; ยอดรวมทั้งหมด</span>
+          <span class="summary-total-label"><i data-icon="card"></i> ยอดรวมทั้งหมด</span>
           <span id="orderTotal" class="summary-total-amount"></span>
         </div>
         <div class="full-line" id="orderFullLine" hidden></div>
-        <button class="btn-download" id="downloadBtn">&#x2B07; ดาวน์โหลดใบยืนยันคำสั่งซื้อ</button>
+        <button class="btn-download" id="downloadBtn"><i data-icon="download"></i> ดาวน์โหลดใบยืนยันคำสั่งซื้อ</button>
       </div>
     </div>
     <div class="card payment-info">
-      <h3>&#x1F4B3; ช่องทางการชำระเงิน</h3>
+      <h3><i data-icon="card"></i> ช่องทางการชำระเงิน</h3>
       <a href="img/pay-qr.png?v=2" data-shop-qr download="kagayaku-pay-qr.png" class="qr-link" aria-label="บันทึกรูป QR โอนเงิน">
         <img src="img/pay-qr.png?v=2" data-shop-qr alt="QR พร้อมเพย์ของร้าน สำหรับโอนเงิน" class="qr-code" width="570" height="565" decoding="async" loading="lazy">
       </a>
       <p class="qr-hint">แตะ / กดค้างที่รูปเพื่อบันทึก แล้วเลือก “สแกนจากรูป” ในแอปธนาคาร</p>
-      <a class="btn-send-slip" id="sendSlipBtn" href="status.html">&#x1F4E4; โอนแล้ว? ส่งสลิปตรงนี้เลย</a>
+      <a class="btn-send-slip" id="sendSlipBtn" href="status.html"><i data-icon="upload"></i> โอนแล้ว? ส่งสลิปตรงนี้เลย</a>
       <ul>
         <li data-shop-pay="TrueMoney: {truemoney}">TrueMoney: 0802927553</li>
         <li data-shop-pay="{bank}: {accountNo}">ธนาคารกสิกร: 094-8-44664-2</li>
@@ -261,9 +262,10 @@ try{KagaShopPaint(JSON.parse(localStorage.getItem('kaga-shop')||'{}')||{});}catc
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.min.js" integrity="sha384-BmlQlKlDvXvKoxkn5OQuUo/aJQCTXeB+Kls6EccBmG4Kf8AXvp89RtO9MtPxP/r5" crossorigin="anonymous"></script>
 <script src="js/config.js?v=20261215k"></script>
 <script src="js/api.js?v=20261218d"></script>
+<script src="js/icons.js?v=20261218h"></script>
 <script src="js/faye-load.js?v=20261217c"></script>
 <script src="js/tags.js?v=20261113a"></script>
 <script src="js/discount.js?v=20261122p"></script>
-<script src="js/index.js?v=20261218e"></script>
+<script src="js/index.js?v=20261218h"></script>
 </body>
 </html>

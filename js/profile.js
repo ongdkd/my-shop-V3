@@ -133,7 +133,7 @@
     dlg = h('dialog', 'kp-dialog'); dlg.id = 'kpDialog';
     dlg.setAttribute('aria-labelledby', 'kpTitle');
     var wrap = h('div', 'kp-body');
-    var title = h('h2', 'kp-title', '👤 โปรไฟล์ของฉัน'); title.id = 'kpTitle';
+    var title = addIcon(h('h2', 'kp-title', 'โปรไฟล์ของฉัน'), 'user'); title.id = 'kpTitle';
     var close = h('button', 'kp-close', '✕'); close.type = 'button'; close.setAttribute('aria-label', 'ปิด');
     close.onclick = function () { dlg.close(); };
     var head = h('div', 'kp-head'); head.appendChild(title); head.appendChild(close);
@@ -147,7 +147,7 @@
     var picView = h('div', 'kp-pic-view');
     var picBtns = h('div', 'kp-pic-btns');
     var file = input('file', { accept: 'image/*' }); file.hidden = true;
-    var choose = h('button', 'kp-btn', '📷 เปลี่ยนรูป'); choose.type = 'button';
+    var choose = addIcon(h('button', 'kp-btn', 'เปลี่ยนรูป'), 'camera'); choose.type = 'button';
     var remove = h('button', 'kp-btn kp-btn-ghost', 'ลบรูป'); remove.type = 'button';
     function showPic() {
       picView.textContent = '';
@@ -211,7 +211,7 @@
 
     // Password
     var pw = h('details', 'kp-pw');
-    pw.appendChild(h('summary', null, '🔒 เปลี่ยนรหัสผ่าน'));
+    pw.appendChild(addIcon(h('summary', null, 'เปลี่ยนรหัสผ่าน'), 'lock'));
     var cur = input('password', { autocomplete: 'current-password', maxlength: '72' });
     var nw = input('password', { autocomplete: 'new-password', minlength: '8', maxlength: '72' });
     var again = input('password', { autocomplete: 'new-password', minlength: '8', maxlength: '72' });
